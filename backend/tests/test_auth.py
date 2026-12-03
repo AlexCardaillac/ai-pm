@@ -108,3 +108,10 @@ def test_hash_password_cli_prints_a_quoted_env_line(capsys: pytest.CaptureFixtur
 def test_hash_password_cli_rejects_mismatched_passwords() -> None:
     answers = iter(["one", "two"])
     assert _cli(["hash"], ask=lambda _: next(answers)) == 1
+
+
+def test_mcp_token_cli_prints_a_quoted_env_line(capsys: pytest.CaptureFixture[str]) -> None:
+    assert _cli(["mcp-token"]) == 0
+    line = capsys.readouterr().out.strip()
+    assert line.startswith("MCP_TOKEN='") and line.endswith("'")
+    assert len(line) > len("MCP_TOKEN=''") + 30

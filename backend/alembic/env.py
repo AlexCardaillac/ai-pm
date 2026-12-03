@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from alembic import context
 from app.config import get_settings
+from app.core.checkpoints import CHECKPOINT_TABLES
 from app.core.events import EVENT_MODELS
 from app.core.features import discover_feature_names, load_features
 from app.db import Base, run_async
@@ -33,6 +34,15 @@ if config.config_file_name is not None and config.attributes.get("configure_logg
 target_metadata = Base.metadata
 
 
+def include_object(
+    obj: object, name: str | None, type_: str, reflected: bool, compare_to: object
+) -> bool:
+    """LangGraph creates and upgrades its checkpoint tables itself (app.core.checkpoints)."""
+    table = getattr(obj, "table", None) if type_ != "table" else obj
+    table_name = name if type_ == "table" else getattr(table, "name", None)
+    return table_name not in CHECKPOINT_TABLES
+
+
 def run_migrations_offline() -> None:
     """Emit SQL to stdout instead of running it (`alembic upgrade head --sql`)."""
     context.configure(
@@ -40,13 +50,16 @@ def run_migrations_offline() -> None:
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
+        include_object=include_object,
     )
     with context.begin_transaction():
         context.run_migrations()
 
 
 def do_run_migrations(connection: Connection) -> None:
-    context.configure(connection=connection, target_metadata=target_metadata)
+    context.configure(
+        connection=connection, target_metadata=target_metadata, include_object=include_object
+    )
     with context.begin_transaction():
         context.run_migrations()
 

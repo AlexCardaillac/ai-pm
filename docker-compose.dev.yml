@@ -1,6 +1,6 @@
 # Local development stack: `just dev`.
 #   db       Postgres, also published on 127.0.0.1:5432 for local tools and tests
-#   migrate  one-off `alembic upgrade head`; api waits for it
+#   migrate  one-off `alembic upgrade head` + checkpoint tables; api waits for it
 #   api      FastAPI with --reload, source bind-mounted   -> http://localhost:8000/api/health
 #   web      Vite dev server, proxies /api to the api      -> http://localhost:5173
 name: ai-pm-dev
@@ -38,7 +38,8 @@ services:
 
   migrate:
     <<: *backend
-    command: ["alembic", "upgrade", "head"]
+    # Alembic for the app's tables, then LangGraph's own setup for its checkpoint tables.
+    command: ["sh", "-c", "alembic upgrade head && python -m app.core.checkpoints"]
     depends_on:
       db:
         condition: service_healthy

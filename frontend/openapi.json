@@ -1,6 +1,99 @@
 {
   "components": {
     "schemas": {
+      "ApprovalAction": {
+        "properties": {
+          "args": {
+            "additionalProperties": true,
+            "title": "Args",
+            "type": "object"
+          },
+          "description": {
+            "description": "One line, e.g. Delete \"Make figures\" (task 12)",
+            "title": "Description",
+            "type": "string"
+          },
+          "name": {
+            "description": "Tool name, e.g. delete_task",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "args",
+          "description"
+        ],
+        "title": "ApprovalAction",
+        "type": "object"
+      },
+      "ApprovalOut": {
+        "properties": {
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/ApprovalAction"
+            },
+            "title": "Actions",
+            "type": "array"
+          },
+          "requested_at": {
+            "format": "date-time",
+            "title": "Requested At",
+            "type": "string"
+          },
+          "thread_id": {
+            "format": "uuid",
+            "title": "Thread Id",
+            "type": "string"
+          },
+          "thread_title": {
+            "title": "Thread Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "thread_id",
+          "thread_title",
+          "actions",
+          "requested_at"
+        ],
+        "title": "ApprovalOut",
+        "type": "object"
+      },
+      "ApprovalRequiredData": {
+        "properties": {
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/ApprovalAction"
+            },
+            "title": "Actions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "actions"
+        ],
+        "title": "ApprovalRequiredData",
+        "type": "object"
+      },
+      "ApprovalRequiredEvent": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ApprovalRequiredData"
+          },
+          "event": {
+            "const": "approval_required",
+            "default": "approval_required",
+            "title": "Event",
+            "type": "string"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "ApprovalRequiredEvent",
+        "type": "object"
+      },
       "AuthStatus": {
         "properties": {
           "authenticated": {
@@ -11,6 +104,107 @@
           }
         },
         "title": "AuthStatus",
+        "type": "object"
+      },
+      "ChatMessageOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/ToolCallOut"
+            },
+            "title": "Tools",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "role",
+          "text",
+          "tools"
+        ],
+        "title": "ChatMessageOut",
+        "type": "object"
+      },
+      "ChatStreamEvent": {
+        "description": "One event of the chat stream (documents the SSE payloads for the TypeScript types).",
+        "discriminator": {
+          "mapping": {
+            "approval_required": "#/components/schemas/ApprovalRequiredEvent",
+            "done": "#/components/schemas/DoneEvent",
+            "error": "#/components/schemas/ErrorEvent",
+            "token": "#/components/schemas/TokenEvent",
+            "tool_end": "#/components/schemas/ToolEndEvent",
+            "tool_start": "#/components/schemas/ToolStartEvent"
+          },
+          "propertyName": "event"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/TokenEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ToolStartEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ToolEndEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ApprovalRequiredEvent"
+          },
+          {
+            "$ref": "#/components/schemas/DoneEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ErrorEvent"
+          }
+        ],
+        "title": "ChatStreamEvent"
+      },
+      "Decision": {
+        "additionalProperties": false,
+        "properties": {
+          "message": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For reject: the reason, shown to the agent",
+            "title": "Message"
+          },
+          "type": {
+            "enum": [
+              "approve",
+              "reject"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "Decision",
         "type": "object"
       },
       "DependencyIn": {
@@ -25,6 +219,62 @@
           "depends_on_id"
         ],
         "title": "DependencyIn",
+        "type": "object"
+      },
+      "DoneData": {
+        "properties": {},
+        "title": "DoneData",
+        "type": "object"
+      },
+      "DoneEvent": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DoneData"
+          },
+          "event": {
+            "const": "done",
+            "default": "done",
+            "title": "Event",
+            "type": "string"
+          }
+        },
+        "title": "DoneEvent",
+        "type": "object"
+      },
+      "ErrorData": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorData",
+        "type": "object"
+      },
+      "ErrorEvent": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ErrorData"
+          },
+          "event": {
+            "const": "error",
+            "default": "error",
+            "title": "Event",
+            "type": "string"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "ErrorEvent",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -92,6 +342,50 @@
           "timezone"
         ],
         "title": "Me",
+        "type": "object"
+      },
+      "MessageIn": {
+        "additionalProperties": false,
+        "properties": {
+          "plan": {
+            "default": false,
+            "description": "Sent from the Plan chip: use the planning model",
+            "title": "Plan",
+            "type": "boolean"
+          },
+          "text": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "MessageIn",
+        "type": "object"
+      },
+      "PendingApproval": {
+        "properties": {
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/ApprovalAction"
+            },
+            "title": "Actions",
+            "type": "array"
+          },
+          "requested_at": {
+            "format": "date-time",
+            "title": "Requested At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "actions",
+          "requested_at"
+        ],
+        "title": "PendingApproval",
         "type": "object"
       },
       "Priority": {
@@ -252,6 +546,25 @@
           "text"
         ],
         "title": "QuickAddIn",
+        "type": "object"
+      },
+      "ResumeIn": {
+        "additionalProperties": false,
+        "properties": {
+          "decisions": {
+            "description": "One per pending action, in order",
+            "items": {
+              "$ref": "#/components/schemas/Decision"
+            },
+            "minItems": 1,
+            "title": "Decisions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "decisions"
+        ],
+        "title": "ResumeIn",
         "type": "object"
       },
       "Source": {
@@ -606,6 +919,94 @@
         "title": "TaskPatch",
         "type": "object"
       },
+      "ThreadCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "ThreadCreate",
+        "type": "object"
+      },
+      "ThreadMessages": {
+        "properties": {
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/ChatMessageOut"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "thread": {
+            "$ref": "#/components/schemas/ThreadOut"
+          }
+        },
+        "required": [
+          "thread",
+          "messages"
+        ],
+        "title": "ThreadMessages",
+        "type": "object"
+      },
+      "ThreadOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "pending_approval": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PendingApproval"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "running": {
+            "description": "An agent run is in progress for this thread",
+            "title": "Running",
+            "type": "boolean"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "created_at",
+          "updated_at",
+          "pending_approval",
+          "running"
+        ],
+        "title": "ThreadOut",
+        "type": "object"
+      },
       "TodayView": {
         "description": "Each open task appears once, in the first matching section (owner, 2026-12-03).",
         "properties": {
@@ -661,6 +1062,227 @@
         "title": "TodayView",
         "type": "object"
       },
+      "TokenData": {
+        "properties": {
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "TokenData",
+        "type": "object"
+      },
+      "TokenEvent": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/TokenData"
+          },
+          "event": {
+            "const": "token",
+            "default": "token",
+            "title": "Event",
+            "type": "string"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "TokenEvent",
+        "type": "object"
+      },
+      "ToolCallOut": {
+        "properties": {
+          "args": {
+            "additionalProperties": true,
+            "title": "Args",
+            "type": "object"
+          },
+          "call_id": {
+            "title": "Call Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "ok": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None while the tool hasn't returned",
+            "title": "Ok"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          }
+        },
+        "required": [
+          "call_id",
+          "name",
+          "args",
+          "ok",
+          "summary"
+        ],
+        "title": "ToolCallOut",
+        "type": "object"
+      },
+      "ToolEndData": {
+        "properties": {
+          "call_id": {
+            "title": "Call Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "call_id",
+          "name",
+          "ok",
+          "summary"
+        ],
+        "title": "ToolEndData",
+        "type": "object"
+      },
+      "ToolEndEvent": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ToolEndData"
+          },
+          "event": {
+            "const": "tool_end",
+            "default": "tool_end",
+            "title": "Event",
+            "type": "string"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "ToolEndEvent",
+        "type": "object"
+      },
+      "ToolStartData": {
+        "properties": {
+          "args": {
+            "additionalProperties": true,
+            "title": "Args",
+            "type": "object"
+          },
+          "call_id": {
+            "title": "Call Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "call_id",
+          "name",
+          "args"
+        ],
+        "title": "ToolStartData",
+        "type": "object"
+      },
+      "ToolStartEvent": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ToolStartData"
+          },
+          "event": {
+            "const": "tool_start",
+            "default": "tool_start",
+            "title": "Event",
+            "type": "string"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "ToolStartEvent",
+        "type": "object"
+      },
+      "UsageOut": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "model_calls": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Requests per model today",
+            "title": "Model Calls",
+            "type": "object"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "planning_model": {
+            "title": "Planning Model",
+            "type": "string"
+          },
+          "planning_quota": {
+            "title": "Planning Quota",
+            "type": "integer"
+          },
+          "planning_used": {
+            "title": "Planning Used",
+            "type": "integer"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "runs",
+          "model_calls",
+          "input_tokens",
+          "output_tokens",
+          "planning_model",
+          "planning_used",
+          "planning_quota"
+        ],
+        "title": "UsageOut",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -709,6 +1331,32 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/approvals": {
+      "get": {
+        "description": "Actions waiting for approval, across all threads (target of the approval push).",
+        "operationId": "list_approvals_api_approvals_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ApprovalOut"
+                  },
+                  "title": "Response List Approvals Api Approvals Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Approvals",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
     "/api/auth/login": {
       "post": {
         "operationId": "login_api_auth_login_post",
@@ -782,6 +1430,252 @@
         "summary": "Me",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/chat/threads": {
+      "get": {
+        "description": "Threads, most recently active first.",
+        "operationId": "list_threads_api_chat_threads_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ThreadOut"
+                  },
+                  "title": "Response List Threads Api Chat Threads Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Threads",
+        "tags": [
+          "chat"
+        ]
+      },
+      "post": {
+        "operationId": "create_thread_api_chat_threads_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ThreadCreate"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThreadOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Thread",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/api/chat/threads/{thread_id}/messages": {
+      "get": {
+        "description": "The thread and its history, with each assistant message's tool calls.",
+        "operationId": "thread_messages_api_chat_threads__thread_id__messages_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thread_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Thread Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThreadMessages"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Thread Messages",
+        "tags": [
+          "chat"
+        ]
+      },
+      "post": {
+        "description": "Send a message and stream the agent's answer. 409 while a run or approval is pending.",
+        "operationId": "send_message_api_chat_threads__thread_id__messages_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thread_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Thread Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatStreamEvent",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Server-sent events: `event: <name>` and a JSON `data:` line each"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Message",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/api/chat/threads/{thread_id}/resume": {
+      "post": {
+        "description": "Approve or reject the paused actions (one decision each, in order) and stream the rest\nof the run. The first device to answer wins; others get 409.",
+        "operationId": "resume_api_chat_threads__thread_id__resume_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thread_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Thread Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResumeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatStreamEvent",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Server-sent events: `event: <name>` and a JSON `data:` line each"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resume",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/api/chat/usage": {
+      "get": {
+        "description": "Today's model requests and tokens, so free-tier limits are visible.",
+        "operationId": "usage_api_chat_usage_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Usage",
+        "tags": [
+          "chat"
         ]
       }
     },

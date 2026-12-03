@@ -40,6 +40,11 @@ hash-password:
 gen-secret:
     uv run python -m app.auth secret
 
+# Print a random MCP_TOKEN line for .env (bearer token for /mcp)
+[working-directory: 'backend']
+gen-mcp-token:
+    uv run python -m app.auth mcp-token
+
 # Copy the tutorial's SQLite pm.db into Postgres, e.g. `just import-tutorial C:\old\pm.db`
 [working-directory: 'backend']
 import-tutorial PATH: migrate

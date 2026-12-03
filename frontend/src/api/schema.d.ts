@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/api/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Approvals
+         * @description Actions waiting for approval, across all threads (target of the approval push).
+         */
+        get: operations["list_approvals_api_approvals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/login": {
         parameters: {
             query?: never;
@@ -47,6 +67,92 @@ export interface paths {
         };
         /** Me */
         get: operations["me_api_auth_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/threads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Threads
+         * @description Threads, most recently active first.
+         */
+        get: operations["list_threads_api_chat_threads_get"];
+        put?: never;
+        /** Create Thread */
+        post: operations["create_thread_api_chat_threads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/threads/{thread_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Thread Messages
+         * @description The thread and its history, with each assistant message's tool calls.
+         */
+        get: operations["thread_messages_api_chat_threads__thread_id__messages_get"];
+        put?: never;
+        /**
+         * Send Message
+         * @description Send a message and stream the agent's answer. 409 while a run or approval is pending.
+         */
+        post: operations["send_message_api_chat_threads__thread_id__messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/threads/{thread_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume
+         * @description Approve or reject the paused actions (one decision each, in order) and stream the rest
+         *     of the run. The first device to answer wins; others get 409.
+         */
+        post: operations["resume_api_chat_threads__thread_id__resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Usage
+         * @description Today's model requests and tokens, so free-tier limits are visible.
+         */
+        get: operations["usage_api_chat_usage_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -245,6 +351,54 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ApprovalAction */
+        ApprovalAction: {
+            /** Args */
+            args: {
+                [key: string]: unknown;
+            };
+            /**
+             * Description
+             * @description One line, e.g. Delete "Make figures" (task 12)
+             */
+            description: string;
+            /**
+             * Name
+             * @description Tool name, e.g. delete_task
+             */
+            name: string;
+        };
+        /** ApprovalOut */
+        ApprovalOut: {
+            /** Actions */
+            actions: components["schemas"]["ApprovalAction"][];
+            /**
+             * Requested At
+             * Format: date-time
+             */
+            requested_at: string;
+            /**
+             * Thread Id
+             * Format: uuid
+             */
+            thread_id: string;
+            /** Thread Title */
+            thread_title: string;
+        };
+        /** ApprovalRequiredData */
+        ApprovalRequiredData: {
+            /** Actions */
+            actions: components["schemas"]["ApprovalAction"][];
+        };
+        /** ApprovalRequiredEvent */
+        ApprovalRequiredEvent: {
+            data: components["schemas"]["ApprovalRequiredData"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            event: "approval_required";
+        };
         /** AuthStatus */
         AuthStatus: {
             /**
@@ -254,10 +408,69 @@ export interface components {
              */
             authenticated: true;
         };
+        /** ChatMessageOut */
+        ChatMessageOut: {
+            /** Id */
+            id: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+            /** Text */
+            text: string;
+            /** Tools */
+            tools: components["schemas"]["ToolCallOut"][];
+        };
+        /**
+         * ChatStreamEvent
+         * @description One event of the chat stream (documents the SSE payloads for the TypeScript types).
+         */
+        ChatStreamEvent: components["schemas"]["TokenEvent"] | components["schemas"]["ToolStartEvent"] | components["schemas"]["ToolEndEvent"] | components["schemas"]["ApprovalRequiredEvent"] | components["schemas"]["DoneEvent"] | components["schemas"]["ErrorEvent"];
+        /** Decision */
+        Decision: {
+            /**
+             * Message
+             * @description For reject: the reason, shown to the agent
+             */
+            message?: string | null;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "approve" | "reject";
+        };
         /** DependencyIn */
         DependencyIn: {
             /** Depends On Id */
             depends_on_id: number;
+        };
+        /** DoneData */
+        DoneData: Record<string, never>;
+        /** DoneEvent */
+        DoneEvent: {
+            data?: components["schemas"]["DoneData"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            event: "done";
+        };
+        /** ErrorData */
+        ErrorData: {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+        };
+        /** ErrorEvent */
+        ErrorEvent: {
+            data: components["schemas"]["ErrorData"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            event: "error";
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -292,6 +505,27 @@ export interface components {
              * @description The owner's IANA timezone, for client-side date parsing
              */
             timezone: string;
+        };
+        /** MessageIn */
+        MessageIn: {
+            /**
+             * Plan
+             * @description Sent from the Plan chip: use the planning model
+             * @default false
+             */
+            plan: boolean;
+            /** Text */
+            text: string;
+        };
+        /** PendingApproval */
+        PendingApproval: {
+            /** Actions */
+            actions: components["schemas"]["ApprovalAction"][];
+            /**
+             * Requested At
+             * Format: date-time
+             */
+            requested_at: string;
         };
         /** @enum {string} */
         Priority: "low" | "medium" | "high";
@@ -348,6 +582,14 @@ export interface components {
              * @description When the text was typed. Relative dates ('tmr', 'fri') are read from that day, so an offline add replayed later keeps its meaning. Clamped to the last 30 days.
              */
             typed_at?: string | null;
+        };
+        /** ResumeIn */
+        ResumeIn: {
+            /**
+             * Decisions
+             * @description One per pending action, in order
+             */
+            decisions: components["schemas"]["Decision"][];
         };
         /** @enum {string} */
         Source: "quick_add" | "chat" | "api";
@@ -462,6 +704,43 @@ export interface components {
             /** Title */
             title?: string | null;
         };
+        /** ThreadCreate */
+        ThreadCreate: {
+            /** Title */
+            title?: string | null;
+        };
+        /** ThreadMessages */
+        ThreadMessages: {
+            /** Messages */
+            messages: components["schemas"]["ChatMessageOut"][];
+            thread: components["schemas"]["ThreadOut"];
+        };
+        /** ThreadOut */
+        ThreadOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            pending_approval: components["schemas"]["PendingApproval"] | null;
+            /**
+             * Running
+             * @description An agent run is in progress for this thread
+             */
+            running: boolean;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /**
          * TodayView
          * @description Each open task appears once, in the first matching section (owner, 2026-12-03).
@@ -482,6 +761,105 @@ export interface components {
             overdue: components["schemas"]["TaskOut"][];
             /** Up Next */
             up_next: components["schemas"]["TaskOut"][];
+        };
+        /** TokenData */
+        TokenData: {
+            /** Text */
+            text: string;
+        };
+        /** TokenEvent */
+        TokenEvent: {
+            data: components["schemas"]["TokenData"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            event: "token";
+        };
+        /** ToolCallOut */
+        ToolCallOut: {
+            /** Args */
+            args: {
+                [key: string]: unknown;
+            };
+            /** Call Id */
+            call_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Ok
+             * @description None while the tool hasn't returned
+             */
+            ok: boolean | null;
+            /** Summary */
+            summary: string | null;
+        };
+        /** ToolEndData */
+        ToolEndData: {
+            /** Call Id */
+            call_id: string;
+            /** Name */
+            name: string;
+            /** Ok */
+            ok: boolean;
+            /** Summary */
+            summary: string;
+        };
+        /** ToolEndEvent */
+        ToolEndEvent: {
+            data: components["schemas"]["ToolEndData"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            event: "tool_end";
+        };
+        /** ToolStartData */
+        ToolStartData: {
+            /** Args */
+            args: {
+                [key: string]: unknown;
+            };
+            /** Call Id */
+            call_id: string;
+            /** Name */
+            name: string;
+        };
+        /** ToolStartEvent */
+        ToolStartEvent: {
+            data: components["schemas"]["ToolStartData"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            event: "tool_start";
+        };
+        /** UsageOut */
+        UsageOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Input Tokens */
+            input_tokens: number;
+            /**
+             * Model Calls
+             * @description Requests per model today
+             */
+            model_calls: {
+                [key: string]: number;
+            };
+            /** Output Tokens */
+            output_tokens: number;
+            /** Planning Model */
+            planning_model: string;
+            /** Planning Quota */
+            planning_quota: number;
+            /** Planning Used */
+            planning_used: number;
+            /** Runs */
+            runs: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -505,6 +883,26 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_approvals_api_approvals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalOut"][];
+                };
+            };
+        };
+    };
     login_api_auth_login_post: {
         parameters: {
             query?: never;
@@ -572,6 +970,180 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Me"];
+                };
+            };
+        };
+    };
+    list_threads_api_chat_threads_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreadOut"][];
+                };
+            };
+        };
+    };
+    create_thread_api_chat_threads_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ThreadCreate"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreadOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    thread_messages_api_chat_threads__thread_id__messages_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreadMessages"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_message_api_chat_threads__thread_id__messages_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageIn"];
+            };
+        };
+        responses: {
+            /** @description Server-sent events: `event: <name>` and a JSON `data:` line each */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ChatStreamEvent"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_api_chat_threads__thread_id__resume_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResumeIn"];
+            };
+        };
+        responses: {
+            /** @description Server-sent events: `event: <name>` and a JSON `data:` line each */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ChatStreamEvent"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    usage_api_chat_usage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageOut"];
                 };
             };
         };

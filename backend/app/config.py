@@ -7,6 +7,7 @@ from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEV_SESSION_SECRET = "dev-only-insecure-session-secret-change-me"
+DEV_MCP_TOKEN = "dev-only-insecure-mcp-token-change-me"
 
 
 def _csv(value: str) -> list[str]:
@@ -29,13 +30,30 @@ class Settings(BaseSettings):
     timezone: str = "Australia/Sydney"
 
     # Comma-separated feature packages under app/features, loaded in this order.
-    features: str = "tasks"
+    features: str = "tasks,chat"
 
     # Auth: argon2 hash from `just hash-password`; secret that signs the session cookie.
     app_password_hash: SecretStr | None = None
     session_secret: SecretStr = SecretStr(DEV_SESSION_SECRET)
     # Origins allowed to send state-changing requests (CSRF defence), comma-separated.
     app_origins: str = "http://localhost:5173,http://localhost:4173,http://localhost:8000"
+
+    # Agent (M3). The owner's name goes into the system prompt.
+    owner_name: str = "the owner"
+    gemini_api_key: SecretStr | None = None
+    llm_routine_model: str = "gemini-3.5-flash-lite"
+    llm_planning_model: str = "gemini-3.8-flash"
+    # Optional fallback for when the routine model is rate limited: "<provider>:<model>",
+    # any provider `init_chat_model` knows (its package and API key must be installed).
+    llm_fallback: str | None = None
+    # Planning-model requests allowed per day (owner's timezone) before routing falls back.
+    planning_daily_quota: int = 18
+    # Uses a scripted fake model instead of Gemini (e2e tests). Refused when APP_ENV=prod.
+    agent_fake_model: bool = False
+    # Bearer token for the MCP servers at /mcp/<feature>/. Generate with `just gen-mcp-token`.
+    mcp_token: SecretStr = SecretStr(DEV_MCP_TOKEN)
+    # Where the agent reaches the MCP servers (this same process).
+    mcp_base_url: str = "http://127.0.0.1:8000/mcp"
 
     @property
     def feature_names(self) -> list[str]:
@@ -60,10 +78,25 @@ class Settings(BaseSettings):
     def _blank_secret_is_unset(cls, value: object) -> object:
         return DEV_SESSION_SECRET if value in ("", None) else value
 
+    @field_validator("mcp_token", mode="before")
+    @classmethod
+    def _blank_mcp_token_is_unset(cls, value: object) -> object:
+        return DEV_MCP_TOKEN if value in ("", None) else value
+
+    @field_validator("gemini_api_key", "llm_fallback", mode="before")
+    @classmethod
+    def _blank_is_none(cls, value: object) -> object:
+        return None if value == "" else value
+
     @model_validator(mode="after")
     def _check_prod_secrets(self) -> Self:
-        if self.app_env == "prod" and self.session_secret.get_secret_value() == DEV_SESSION_SECRET:
-            raise ValueError("SESSION_SECRET must be set in production (just gen-secret)")
+        if self.app_env == "prod":
+            if self.session_secret.get_secret_value() == DEV_SESSION_SECRET:
+                raise ValueError("SESSION_SECRET must be set in production (just gen-secret)")
+            if self.mcp_token.get_secret_value() == DEV_MCP_TOKEN:
+                raise ValueError("MCP_TOKEN must be set in production (just gen-mcp-token)")
+            if self.agent_fake_model:
+                raise ValueError("AGENT_FAKE_MODEL is for tests only and can't run in production")
         return self
 
 

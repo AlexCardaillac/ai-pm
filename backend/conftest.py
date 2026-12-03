@@ -28,9 +28,16 @@ os.environ.update(
         "APP_ENV": "test",
         "DATABASE_URL": _test_database_url(),
         "TIMEZONE": "Australia/Sydney",
-        "FEATURES": "tasks",
+        "FEATURES": "tasks,chat",
         "APP_ORIGINS": TEST_ORIGIN,
         "APP_PASSWORD_HASH": PasswordHasher().hash(TEST_PASSWORD),
+        # Never send traces anywhere, whatever the developer's shell has set.
+        "LANGSMITH_TRACING": "false",
+        "LANGCHAIN_TRACING_V2": "false",
+        # Tests never call a real model, even if the developer's .env has a key.
+        "AGENT_FAKE_MODEL": "false",
+        "GEMINI_API_KEY": "",
+        "LLM_FALLBACK": "",
     }
 )
 
@@ -49,7 +56,8 @@ from sqlalchemy import text  # noqa: E402
 from sqlalchemy.ext.asyncio import AsyncSession  # noqa: E402
 
 from alembic import command  # noqa: E402
-from app.db import Base, get_engine, get_sessionmaker  # noqa: E402
+from app.core.checkpoints import setup_checkpoints  # noqa: E402
+from app.db import Base, get_engine, get_sessionmaker, run_async  # noqa: E402
 
 BACKEND_DIR = Path(__file__).resolve().parent
 
@@ -81,6 +89,7 @@ def database() -> Iterator[str]:
     config = Config(str(BACKEND_DIR / "alembic.ini"))
     config.attributes["configure_logger"] = False
     command.upgrade(config, "head")
+    run_async(setup_checkpoints(url))
     yield url
 
 
@@ -99,10 +108,12 @@ async def session(database: str) -> AsyncIterator[AsyncSession]:
 
 
 @pytest.fixture
-def app(database: str) -> FastAPI:
+async def app(database: str) -> AsyncIterator[FastAPI]:
     from app.main import create_app
 
-    return create_app()
+    application = create_app()
+    yield application
+    await application.state.agent.aclose()
 
 
 @pytest.fixture

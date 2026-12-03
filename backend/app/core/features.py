@@ -2,16 +2,18 @@
 
 Each package under `app/features/` exposes `feature = Feature(...)` in its `__init__.py`.
 `FEATURES` in `.env` decides which load. Fields are added as milestones need them:
-`mcp`, `requires_approval` and `prompt_snippet` arrive with the agent (M3), `rules` with
-notifications (M4). See docs/DECISIONS.md.
+`mcp`, `requires_approval`, `prompt_snippet` and `describe_action` arrived with the agent
+(M3), `rules` come with notifications (M4). See docs/DECISIONS.md.
 """
 
 import importlib
 import pkgutil
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from typing import Any
 
 from fastapi import APIRouter
+from fastmcp import FastMCP
 from pydantic import BaseModel
 
 from app.core.events import EventHandler, Subscription
@@ -21,6 +23,11 @@ FEATURES_PACKAGE = "app.features"
 
 class FeatureError(RuntimeError):
     """A feature can't be loaded. Raised at startup with a message for the owner."""
+
+
+# One line for the approval card and notification, e.g. 'Delete "Make figures" (task 12)'.
+# Returns None to fall back to the tool name and arguments.
+type ActionDescriber = Callable[[str, Mapping[str, Any]], Awaitable[str | None]]
 
 
 def _no_subscribers() -> dict[str, tuple[EventHandler, ...]]:
@@ -34,6 +41,10 @@ class Feature:
     router: APIRouter | None = None  # mounted under /api, behind the session cookie
     subscribers: Mapping[str, tuple[EventHandler, ...]] = field(default_factory=_no_subscribers)
     settings_model: type[BaseModel] | None = None
+    mcp: FastMCP | None = None  # mounted at /mcp/<name>/; its tools are given to the agent
+    requires_approval: frozenset[str] = frozenset()  # tool names the owner must approve
+    prompt_snippet: str | None = None  # appended to the agent's system prompt
+    describe_action: ActionDescriber | None = None  # for this feature's gated tools
 
     def subscriptions(self) -> list[Subscription]:
         """One durable subscription (with its own cursor) per event type and handler."""

@@ -1,8 +1,9 @@
 """API server for the Playwright e2e tests (frontend/e2e). Started by playwright.config.ts.
 
 Recreates a throwaway database (`aipm_e2e` on the dev Postgres, or E2E_DATABASE_URL),
-migrates it, and serves the API on 127.0.0.1:8001 with a known test password. Never point
-it at a database you care about: it is dropped on every start.
+migrates it, and serves the API on 127.0.0.1:8001 with a known test password. The agent uses
+the keyword fake model (AGENT_FAKE_MODEL), so chat works without a Gemini key or any real
+model call. Never point it at a database you care about: it is dropped on every start.
 """
 
 import os
@@ -51,9 +52,14 @@ def main() -> None:
         {
             "APP_ENV": "dev",
             "DATABASE_URL": url,
-            "FEATURES": "tasks",
+            "FEATURES": "tasks,chat",
             "APP_PASSWORD_HASH": hash_password(E2E_PASSWORD),
             "APP_ORIGINS": WEB_ORIGIN,
+            "AGENT_FAKE_MODEL": "true",
+            "GEMINI_API_KEY": "",
+            "LLM_FALLBACK": "",
+            "LANGSMITH_TRACING": "false",
+            "MCP_BASE_URL": f"http://127.0.0.1:{PORT}/mcp",
         }
     )
 
@@ -65,6 +71,11 @@ def main() -> None:
     command.upgrade(config, "head")
 
     import asyncio
+
+    from app.core.checkpoints import setup_checkpoints
+    from app.db import run_async
+
+    run_async(setup_checkpoints(url))
 
     import uvicorn
 

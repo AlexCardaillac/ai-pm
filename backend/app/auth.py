@@ -7,7 +7,8 @@
 - State-changing /api requests must carry an allowed `Origin` and, if they have a body,
   be JSON (docs/PLAN.md, Security).
 
-Run `python -m app.auth hash` to hash a password, `python -m app.auth secret` for a secret.
+Run `python -m app.auth hash` to hash a password, `python -m app.auth secret` for a secret,
+`python -m app.auth mcp-token` for an MCP bearer token.
 """
 
 import getpass
@@ -186,7 +187,10 @@ def _cli(argv: list[str], ask: Callable[[str], str] = getpass.getpass) -> int:
     if command == "secret":
         print(f"SESSION_SECRET='{secrets.token_urlsafe(48)}'")
         return 0
-    print("usage: python -m app.auth hash|secret", file=sys.stderr)
+    if command == "mcp-token":
+        print(f"MCP_TOKEN='{secrets.token_urlsafe(32)}'")
+        return 0
+    print("usage: python -m app.auth hash|secret|mcp-token", file=sys.stderr)
     return 2
 
 

@@ -96,6 +96,14 @@ async def list_entity_events(
     return list(rows)
 
 
+async def list_events(session: AsyncSession, event_type: str, *, since: datetime) -> list[Event]:
+    """Events of one type at or after `since`, oldest first (e.g. today's usage totals)."""
+    rows = await session.scalars(
+        select(Event).where(Event.type == event_type, Event.occurred_at >= since).order_by(Event.id)
+    )
+    return list(rows)
+
+
 @dataclass(frozen=True)
 class Subscription:
     """A durable subscriber: one handler, its event types, and a unique cursor name."""
