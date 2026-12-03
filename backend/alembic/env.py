@@ -4,7 +4,6 @@ From Milestone 1, each enabled feature's models are imported here through the fe
 registry, so they register on `Base.metadata` and autogenerate can see them.
 """
 
-import asyncio
 from logging.config import fileConfig
 
 from sqlalchemy import pool
@@ -13,12 +12,22 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from alembic import context
 from app.config import get_settings
-from app.db import Base
+from app.core.events import EVENT_MODELS
+from app.core.features import discover_feature_names, load_features
+from app.db import Base, run_async
 
 config = context.config
-config.set_main_option("sqlalchemy.url", get_settings().database_url)
+settings = get_settings()
+config.set_main_option("sqlalchemy.url", settings.database_url)
 
-if config.config_file_name is not None:
+# Register every table on Base.metadata: core tables, then the models of EVERY feature
+# package, enabled or not (importing a feature package imports its models). Loading only the
+# enabled ones would make autogenerate drop a disabled feature's tables.
+core_tables = EVENT_MODELS  # importing app.core.events registers its tables
+load_features(discover_feature_names())
+
+# Tests run migrations in-process and keep their own logging setup.
+if config.config_file_name is not None and config.attributes.get("configure_logger", True):
     fileConfig(config.config_file_name)
 
 target_metadata = Base.metadata
@@ -54,7 +63,7 @@ async def run_async_migrations() -> None:
 
 
 def run_migrations_online() -> None:
-    asyncio.run(run_async_migrations())
+    run_async(run_async_migrations())
 
 
 if context.is_offline_mode():

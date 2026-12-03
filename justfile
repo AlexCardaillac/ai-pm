@@ -26,11 +26,31 @@ down:
 migrate:
     {{compose}} run --rm migrate
 
+# Start only Postgres (for backend tests and scripts run on the host) and wait until healthy
+db-up:
+    {{compose}} up -d --wait db
+
+# Print an APP_PASSWORD_HASH line for .env (asks for the password twice)
+[working-directory: 'backend']
+hash-password:
+    uv run python -m app.auth hash
+
+# Print a random SESSION_SECRET line for .env
+[working-directory: 'backend']
+gen-secret:
+    uv run python -m app.auth secret
+
+# Copy the tutorial's SQLite pm.db into Postgres, e.g. `just import-tutorial C:\old\pm.db`
+[working-directory: 'backend']
+import-tutorial PATH: migrate
+    uv run python ../scripts/import_tutorial_db.py "{{join(invocation_directory_native(), PATH)}}"
+
 # Run all tests
 test: test-backend test-frontend
 
+# Backend tests need Postgres; the test database (aipm_test) is recreated on each run
 [working-directory: 'backend']
-test-backend *ARGS:
+test-backend *ARGS: db-up
     uv run pytest {{ARGS}}
 
 [working-directory: 'frontend']
@@ -42,8 +62,8 @@ lint: lint-backend lint-frontend
 
 [working-directory: 'backend']
 lint-backend:
-    uv run ruff check .
-    uv run ruff format --check .
+    uv run ruff check . ../scripts ../evals
+    uv run ruff format --check . ../scripts ../evals
     uv run pyright
 
 [working-directory: 'frontend']
@@ -54,8 +74,8 @@ lint-frontend:
 # Auto-format and auto-fix lint issues
 [working-directory: 'backend']
 fmt:
-    uv run ruff format .
-    uv run ruff check --fix .
+    uv run ruff format . ../scripts ../evals
+    uv run ruff check --fix . ../scripts ../evals
 
 # Real-model agent evals, e.g. `just evals --model gemini-3.5-flash-lite`
 [working-directory: 'backend']
