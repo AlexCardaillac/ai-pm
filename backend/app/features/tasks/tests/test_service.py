@@ -1,6 +1,6 @@
 """Service tests: the tasks feature's business rules, against real Postgres."""
 
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import uuid4
 
@@ -378,3 +378,49 @@ async def test_archived_projects_are_hidden_by_default(session: AsyncSession) ->
     assert archived.archived_at is not None
     assert await service.list_projects(session, today=TODAY) == []
     assert len(await service.list_projects(session, today=TODAY, include_archived=True)) == 1
+
+
+async def test_quick_add_parses_against_the_day_it_was_typed(session: AsyncSession) -> None:
+    # Typed offline at 23:50 on Wednesday (Sydney), replayed on Thursday morning.
+    typed_at = datetime(2026, 12, 2, 12, 50, tzinfo=UTC)
+    task, _ = await service.quick_add(
+        session, QuickAddIn(client_id=uuid4(), text="Call Sam tmr", typed_at=typed_at), today=TODAY
+    )
+
+    assert task.due_date == date(2026, 12, 3)
+
+
+@pytest.mark.parametrize(
+    ("typed_at", "expected_due"),
+    [
+        # A phone clock ahead of the server never moves dates later than today's parse.
+        (datetime(2026, 12, 6, 0, 0, tzinfo=UTC), date(2026, 12, 4)),
+        # Anything older than 30 days parses as if typed 30 days ago.
+        (datetime(2026, 6, 1, 0, 0, tzinfo=UTC), date(2026, 11, 4)),
+    ],
+)
+async def test_quick_add_typed_at_is_clamped(
+    session: AsyncSession, typed_at: datetime, expected_due: date
+) -> None:
+    task, _ = await service.quick_add(
+        session, QuickAddIn(client_id=uuid4(), text="Ping tmr", typed_at=typed_at), today=TODAY
+    )
+
+    assert task.due_date == expected_due
+
+
+async def test_task_history_is_the_tasks_events_newest_first(session: AsyncSession) -> None:
+    task, _ = await service.create_task(session, TaskCreate(title="Tracked"))
+    other, _ = await service.create_task(session, TaskCreate(title="Other"))
+    await service.update_task(session, task.id, TaskPatch(priority="high"))
+    await service.update_task(session, other.id, TaskPatch(priority="low"))
+
+    history = await service.task_history(session, task.id)
+
+    assert [e.type for e in history] == ["task.updated", "task.created"]
+    assert history[0].payload["changes"] == {"priority": {"before": "medium", "after": "high"}}
+
+
+async def test_task_history_of_a_missing_task_is_not_found(session: AsyncSession) -> None:
+    with pytest.raises(NotFound):
+        await service.task_history(session, 999)

@@ -83,6 +83,19 @@ async def emit(
     return event
 
 
+async def list_entity_events(
+    session: AsyncSession, entity_type: str, entity_id: str | int, *, limit: int = 100
+) -> list[Event]:
+    """One entity's events, newest first. Features use it to show an item's history."""
+    rows = await session.scalars(
+        select(Event)
+        .where(Event.entity_type == entity_type, Event.entity_id == str(entity_id))
+        .order_by(Event.id.desc())
+        .limit(limit)
+    )
+    return list(rows)
+
+
 @dataclass(frozen=True)
 class Subscription:
     """A durable subscriber: one handler, its event types, and a unique cursor name."""

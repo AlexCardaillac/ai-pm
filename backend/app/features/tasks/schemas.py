@@ -1,7 +1,7 @@
 """Request and response models for the tasks feature (REST now, MCP tools in M3)."""
 
 from datetime import date, datetime
-from typing import Literal, Self
+from typing import Any, Literal, Self
 from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
@@ -69,6 +69,22 @@ class TaskPatch(_Input):
 class QuickAddIn(_Input):
     client_id: UUID
     text: str = Field(min_length=1, max_length=500)
+    typed_at: AwareDatetime | None = Field(
+        default=None,
+        description=(
+            "When the text was typed. Relative dates ('tmr', 'fri') are read from that day, "
+            "so an offline add replayed later keeps its meaning. Clamped to the last 30 days."
+        ),
+    )
+
+
+class TaskEventOut(BaseModel):
+    """One entry of a task's history (an event from the audit log)."""
+
+    id: int
+    type: str
+    occurred_at: datetime
+    payload: dict[str, Any]
 
 
 class DependencyIn(_Input):

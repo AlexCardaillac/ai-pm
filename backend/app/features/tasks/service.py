@@ -8,7 +8,7 @@ every change emits its event in that same transaction (core.events, outbox patte
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -17,9 +17,9 @@ from sqlalchemy import ColumnElement, func, or_, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.clock import now_utc
+from app.core.clock import now_utc, owner_today
 from app.core.errors import Conflict, Invalid, NotFound
-from app.core.events import emit
+from app.core.events import emit, list_entity_events
 from app.features.tasks.models import Project, Task, TaskDependency
 from app.features.tasks.quick_parse import QuickParseError, parse_quick_add
 from app.features.tasks.schemas import (
@@ -31,6 +31,7 @@ from app.features.tasks.schemas import (
     Source,
     Status,
     TaskCreate,
+    TaskEventOut,
     TaskOut,
     TaskPatch,
     TodayView,
@@ -241,6 +242,19 @@ async def create_task(
         return await _create(session, data, data.client_id or uuid4(), source)
 
 
+MAX_TYPED_AGE = timedelta(days=30)
+
+
+def _typed_day(typed_at: datetime | None, today: date) -> date:
+    """The owner's date when quick-add text was typed, clamped to [today - 30 days, today].
+
+    Clamping instead of rejecting: an offline add must never be lost to a skewed phone clock.
+    """
+    if typed_at is None:
+        return today
+    return max(min(owner_today(typed_at), today), today - MAX_TYPED_AGE)
+
+
 async def quick_add(
     session: AsyncSession, data: QuickAddIn, *, today: date
 ) -> tuple[TaskOut, bool]:
@@ -250,7 +264,7 @@ async def quick_add(
         if existing is not None:
             return await _get(session, existing), False
         try:
-            parsed = parse_quick_add(data.text, today)
+            parsed = parse_quick_add(data.text, _typed_day(data.typed_at, today))
             create = TaskCreate(
                 title=parsed.title,
                 project=parsed.project,
@@ -263,6 +277,18 @@ async def quick_add(
         except ValidationError as exc:
             raise Invalid("Quick add text is too long or malformed", code="invalid_text") from exc
         return await _create(session, create, data.client_id, "quick_add")
+
+
+async def task_history(session: AsyncSession, task_id: int) -> list[TaskEventOut]:
+    """The task's events, newest first (at most 100)."""
+    async with session.begin():
+        if await session.get(Task, task_id) is None:
+            raise NotFound(f"No task with id {task_id}")
+        events = await list_entity_events(session, "task", task_id)
+        return [
+            TaskEventOut(id=e.id, type=e.type, occurred_at=e.occurred_at, payload=e.payload)
+            for e in events
+        ]
 
 
 async def update_task(session: AsyncSession, task_id: int, patch: TaskPatch) -> TaskOut:

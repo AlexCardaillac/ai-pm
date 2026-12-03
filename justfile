@@ -57,6 +57,29 @@ test-backend *ARGS: db-up
 test-frontend:
     pnpm test
 
+# Playwright e2e on a phone viewport: throwaway API on :8001 (db aipm_e2e) + production build
+[working-directory: 'frontend']
+e2e *ARGS: db-up
+    pnpm exec playwright install chromium
+    pnpm e2e {{ARGS}}
+
+# Regenerate frontend/openapi.json and the TypeScript API types after changing API models
+[working-directory: 'backend']
+openapi:
+    uv run python ../scripts/export_openapi.py
+    cd ../frontend; pnpm gen:api
+
+# Serve the production build to your phone over HTTPS via Tailscale Serve (needs `just dev` running)
+[working-directory: 'frontend']
+phone:
+    pnpm build
+    tailscale serve --bg 4173
+    pnpm preview --host 127.0.0.1 --port 4173 --strictPort
+
+# Stop serving to the tailnet (undoes `just phone`)
+phone-stop:
+    tailscale serve reset
+
 # Lint and type-check everything (run before every commit)
 lint: lint-backend lint-frontend
 

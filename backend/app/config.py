@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     app_password_hash: SecretStr | None = None
     session_secret: SecretStr = SecretStr(DEV_SESSION_SECRET)
     # Origins allowed to send state-changing requests (CSRF defence), comma-separated.
-    app_origins: str = "http://localhost:5173,http://localhost:8000"
+    app_origins: str = "http://localhost:5173,http://localhost:4173,http://localhost:8000"
 
     @property
     def feature_names(self) -> list[str]:

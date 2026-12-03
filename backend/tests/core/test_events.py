@@ -9,6 +9,7 @@ from app.core.events import (
     Subscription,
     dispatch,
     emit,
+    list_entity_events,
 )
 from app.db import get_sessionmaker
 
@@ -149,3 +150,20 @@ async def test_each_subscriber_has_its_own_cursor(session: AsyncSession) -> None
     assert await dispatch(get_sessionmaker(), sub_a) == 0  # a's cursor moved...
     assert await dispatch(get_sessionmaker(), sub_b) == 1  # ...b's did not
     assert seen == [("task.created", event_id), ("task.created", event_id)]
+
+
+async def test_list_entity_events_is_newest_first_for_that_entity_only(
+    session: AsyncSession,
+) -> None:
+    async with session.begin():
+        await emit(session, "thing.created", entity_type="thing", entity_id=1)
+        await emit(session, "thing.created", entity_type="thing", entity_id=2)
+        await emit(session, "thing.updated", entity_type="thing", entity_id=1)
+        await emit(session, "other.created", entity_type="other", entity_id=1)
+
+    async with session.begin():
+        events = await list_entity_events(session, "thing", 1)
+        limited = await list_entity_events(session, "thing", 1, limit=1)
+
+    assert [e.type for e in events] == ["thing.updated", "thing.created"]
+    assert [e.type for e in limited] == ["thing.updated"]

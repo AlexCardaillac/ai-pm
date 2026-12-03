@@ -20,6 +20,7 @@ from app.features.tasks.schemas import (
     QuickAddIn,
     Status,
     TaskCreate,
+    TaskEventOut,
     TaskOut,
     TaskPatch,
     TodayView,
@@ -75,6 +76,12 @@ async def create_task(body: TaskCreate, response: Response, session: SessionDep)
 @router.get("/tasks/{task_id}")
 async def get_task(task_id: int, session: SessionDep) -> TaskOut:
     return await service.get_task(session, task_id)
+
+
+@router.get("/tasks/{task_id}/history")
+async def task_history(task_id: int, session: SessionDep) -> list[TaskEventOut]:
+    """The task's events from the audit log, newest first (at most 100)."""
+    return await service.task_history(session, task_id)
 
 
 @router.patch("/tasks/{task_id}")

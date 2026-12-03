@@ -182,3 +182,37 @@ async def test_projects(auth_client: httpx.AsyncClient) -> None:
     assert [(p["name"], p["open_count"], p["overdue_count"]) for p in listed] == [
         ("BANQ paper", 1, 1)
     ]
+
+
+async def test_quick_add_with_typed_at(auth_client: httpx.AsyncClient) -> None:
+    response = await auth_client.post(
+        "/api/tasks/quick",
+        json={
+            "client_id": str(uuid4()),
+            "text": "Call Sam tmr",
+            "typed_at": "2026-12-02T23:50:00+11:00",
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["due_date"] == "2026-12-03"
+
+
+async def test_quick_add_rejects_a_naive_typed_at(auth_client: httpx.AsyncClient) -> None:
+    response = await auth_client.post(
+        "/api/tasks/quick",
+        json={"client_id": str(uuid4()), "text": "Call Sam", "typed_at": "2026-12-02T23:50:00"},
+    )
+
+    assert response.status_code == 422
+
+
+async def test_task_history(auth_client: httpx.AsyncClient) -> None:
+    task = await _create(auth_client, title="Tracked")
+    await auth_client.patch(f"/api/tasks/{task['id']}", json={"status": "done"})
+
+    history = await auth_client.get(f"/api/tasks/{task['id']}/history")
+    missing = await auth_client.get("/api/tasks/999/history")
+
+    assert [e["type"] for e in history.json()] == ["task.completed", "task.updated", "task.created"]
+    assert missing.status_code == 404

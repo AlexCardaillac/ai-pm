@@ -33,7 +33,8 @@ async def test_login_sets_a_strict_http_only_30_day_cookie(client: httpx.AsyncCl
     assert "samesite=strict" in cookie
     assert "max-age=2592000" in cookie
     assert "secure" not in cookie  # plain http in tests; Secure is set when APP_ENV=prod
-    assert (await client.get("/api/auth/me")).status_code == 200
+    me = await client.get("/api/auth/me")
+    assert me.json() == {"authenticated": True, "timezone": "Australia/Sydney"}
 
 
 async def test_logout_ends_the_session(auth_client: httpx.AsyncClient) -> None:

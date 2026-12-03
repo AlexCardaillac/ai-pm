@@ -78,6 +78,10 @@ class AuthStatus(BaseModel):
     authenticated: Literal[True] = True
 
 
+class Me(AuthStatus):
+    timezone: str = Field(description="The owner's IANA timezone, for client-side date parsing")
+
+
 def _limiter(request: Request) -> RateLimiter:
     limiter: RateLimiter = request.app.state.login_limiter
     return limiter
@@ -120,8 +124,8 @@ async def logout(request: Request) -> Response:
 
 
 @router.get("/me", dependencies=[Depends(require_auth)])
-async def me() -> AuthStatus:
-    return AuthStatus()
+async def me() -> Me:
+    return Me(timezone=get_settings().timezone)
 
 
 class CSRFMiddleware:
