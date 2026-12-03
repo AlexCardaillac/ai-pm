@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.1 # no floating major tag; pin the full version
         with:
           version: "0.13.12"
       - run: uvx pre-commit run --all-files --show-diff-on-failure
@@ -46,7 +46,7 @@ jobs:
       DATABASE_URL: postgresql+psycopg://aipm:aipm@localhost:5432/aipm
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.1 # no floating major tag; pin the full version
         with:
           version: "0.13.12"
           enable-cache: true
