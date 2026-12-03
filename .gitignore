@@ -221,3 +221,24 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# --- AI PM project -------------------------------------------------------------
+# The generic Python `lib/` rule above would hide frontend source folders.
+!frontend/src/lib/
+!frontend/src/**/lib/
+
+# Secrets and local data (also blocked by the pre-commit hook)
+.env.*
+!.env.example
+credentials.json
+token*.json
+*.pem
+*.key
+pm.db
+
+# Frontend
+node_modules/
+frontend/dist/
+*.tsbuildinfo
+
+docs

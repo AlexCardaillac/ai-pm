@@ -1,0 +1,8 @@
+# Agent eval cases: prompt -> expected tool calls. Filled in Milestone 3 (at least 15 cases),
+# each tagged `routine` or `planning`.
+#
+# - id: mark-done-by-title
+#   tags: [routine]
+#   prompt: "Mark the reviewer replies done."
+#   expect_tools: [list_tasks, update_task]
+cases: []

@@ -1,0 +1,7 @@
+# Vite dev server for docker-compose.dev.yml. The production build is served by Caddy (Milestone 6).
+FROM node:26-trixie-slim
+RUN npm install -g pnpm@12.25.1
+WORKDIR /app
+EXPOSE 5173
+# node_modules lives in a container volume, so install Linux binaries at start-up.
+CMD ["sh", "-c", "pnpm install --frozen-lockfile && pnpm dev --host 0.0.0.0"]

@@ -1,0 +1,29 @@
+# Install once with `just setup` (runs `pre-commit install`). CI runs the same hooks.
+repos:
+  - repo: local
+    hooks:
+      - id: forbid-secret-files
+        name: Block secret files (.env, token*.json, credentials.json, keys)
+        language: fail
+        entry: "Secret files must never be committed. Unstage them (git restore --staged <file>):"
+        # .env and .env.<anything> except .env.example; OAuth tokens and client secrets; key files
+        files: '(^|/)(\.env(\.(?!example$)[^/]+)?|token[^/]*\.json|credentials\.json|[^/]+\.(pem|key))$'
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: detect-private-key
+      - id: check-added-large-files
+      - id: check-merge-conflict
+      - id: check-yaml
+        args: [--allow-multiple-documents] # pnpm 12 lockfiles hold several YAML documents
+      - id: check-toml
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format
