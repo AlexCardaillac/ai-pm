@@ -51,12 +51,18 @@ export default defineConfig({
           { src: '/maskable-icon-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
           { src: '/maskable-icon-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
-        // Android shows these on a long press of the icon; iOS ignores them. Chat arrives in M3.
+        // Android shows these on a long press of the icon; iOS ignores them.
         shortcuts: [
           {
             name: 'Add task',
             short_name: 'Add',
             url: '/today?add=1',
+            icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+          },
+          {
+            name: 'Chat',
+            short_name: 'Chat',
+            url: '/chat/new',
             icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
           },
         ],

@@ -1,9 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router'
+import { NavLink, Navigate, Outlet, useLocation, useMatches, useNavigate } from 'react-router'
 
 import { onUnauthorized } from '../api/client.ts'
 import { features } from '../features/index.ts'
+import type { RouteHandle } from '../features/types.ts'
 import { onOutboxDrop, startOutbox } from '../lib/outbox.ts'
 import { meQueryKey, useAuth } from './auth.ts'
 import { useOnline } from './online.ts'
@@ -16,6 +17,10 @@ const navItems = features
 
 const FloatingAction = features.find((feature) => feature.floatingAction)?.floatingAction
 
+function hidesFloatingAction(handle: unknown): boolean {
+  return typeof handle === 'object' && handle !== null && (handle as RouteHandle).hideFloatingAction === true
+}
+
 /** The signed-in frame: content, the feature's floating button and the bottom navigation. */
 export default function Layout() {
   const auth = useAuth()
@@ -24,6 +29,7 @@ export default function Layout() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const toast = useToast()
+  const hideFloatingAction = useMatches().some((match) => hidesFloatingAction(match.handle))
 
   useEffect(() => startOutbox(), [])
 
@@ -60,7 +66,7 @@ export default function Layout() {
       <main className="flex-1 px-4 pb-[calc(9rem+env(safe-area-inset-bottom))]">
         <Outlet />
       </main>
-      {FloatingAction && <FloatingAction />}
+      {FloatingAction && !hideFloatingAction && <FloatingAction />}
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/95">
         <ul className="mx-auto flex max-w-xl">
           {navItems.map((item) => (

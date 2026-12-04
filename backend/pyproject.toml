@@ -46,7 +46,7 @@ known-first-party = ["app"]
 
 [tool.pyright]
 pythonVersion = "3.14"
-include = ["app", "alembic", "tests", "../scripts"]
+include = ["app", "alembic", "tests", "../scripts", "../evals"]
 exclude = ["**/__pycache__", ".venv"]
 venvPath = "."
 venv = ".venv"

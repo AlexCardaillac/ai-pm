@@ -105,7 +105,7 @@ fmt:
     uv run ruff format . ../scripts ../evals
     uv run ruff check --fix . ../scripts ../evals
 
-# Real-model agent evals, e.g. `just evals --model gemini-3.5-flash-lite`
+# Real-model agent evals (cost quota): `just evals --model <id>` (repeat --model to compare), `--fake` for a free plumbing check
 [working-directory: 'backend']
 evals *ARGS:
     uv run python ../evals/run_evals.py {{ARGS}}
