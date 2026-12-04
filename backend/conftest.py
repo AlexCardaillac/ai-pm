@@ -28,7 +28,7 @@ os.environ.update(
         "APP_ENV": "test",
         "DATABASE_URL": _test_database_url(),
         "TIMEZONE": "Australia/Sydney",
-        "FEATURES": "tasks,chat",
+        "FEATURES": "tasks,chat,push",
         "APP_ORIGINS": TEST_ORIGIN,
         "APP_PASSWORD_HASH": PasswordHasher().hash(TEST_PASSWORD),
         # Never send traces anywhere, whatever the developer's shell has set.

@@ -52,7 +52,7 @@ def main() -> None:
         {
             "APP_ENV": "dev",
             "DATABASE_URL": url,
-            "FEATURES": "tasks,chat",
+            "FEATURES": "tasks,chat,push",
             "APP_PASSWORD_HASH": hash_password(E2E_PASSWORD),
             "APP_ORIGINS": WEB_ORIGIN,
             "AGENT_FAKE_MODEL": "true",

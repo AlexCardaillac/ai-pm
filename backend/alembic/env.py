@@ -15,6 +15,7 @@ from app.config import get_settings
 from app.core.checkpoints import CHECKPOINT_TABLES
 from app.core.events import EVENT_MODELS
 from app.core.features import discover_feature_names, load_features
+from app.core.notifications import NOTIFICATION_MODELS
 from app.db import Base, run_async
 
 config = context.config
@@ -24,7 +25,7 @@ config.set_main_option("sqlalchemy.url", settings.database_url)
 # Register every table on Base.metadata: core tables, then the models of EVERY feature
 # package, enabled or not (importing a feature package imports its models). Loading only the
 # enabled ones would make autogenerate drop a disabled feature's tables.
-core_tables = EVENT_MODELS  # importing app.core.events registers its tables
+core_tables = (*EVENT_MODELS, *NOTIFICATION_MODELS)  # importing a core module registers them
 load_features(discover_feature_names())
 
 # Tests run migrations in-process and keep their own logging setup.

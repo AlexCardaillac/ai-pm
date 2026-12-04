@@ -16,6 +16,7 @@ from app.core.agent import AgentRuntime
 from app.core.errors import install_error_handlers
 from app.core.features import load_features
 from app.core.mcp import mount_mcp_servers, run_lifespans
+from app.core.notifications_api import router as notifications_router
 
 
 class Health(BaseModel):
@@ -54,6 +55,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     public.include_router(auth_router)
     app.include_router(public)
 
+    app.include_router(notifications_router, prefix="/api", dependencies=[Depends(require_auth)])
     for feature in features:
         if feature.router is not None:
             app.include_router(feature.router, prefix="/api", dependencies=[Depends(require_auth)])

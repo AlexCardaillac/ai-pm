@@ -45,6 +45,11 @@ gen-secret:
 gen-mcp-token:
     uv run python -m app.auth mcp-token
 
+# Print a new VAPID key pair for Web Push (.env lines). Once only: new keys drop every phone
+[working-directory: 'backend']
+gen-vapid:
+    uv run python ../scripts/gen_vapid.py
+
 # Copy the tutorial's SQLite pm.db into Postgres, e.g. `just import-tutorial C:\old\pm.db`
 [working-directory: 'backend']
 import-tutorial PATH: migrate

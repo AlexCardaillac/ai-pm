@@ -2,6 +2,7 @@
 #   db       Postgres, also published on 127.0.0.1:5432 for local tools and tests
 #   migrate  one-off `alembic upgrade head` + checkpoint tables; api waits for it
 #   api      FastAPI with --reload, source bind-mounted   -> http://localhost:8000/api/health
+#   worker   APScheduler: notification rules, event subscribers, push sending (restarts on edits)
 #   web      Vite dev server, proxies /api to the api      -> http://localhost:5173
 name: ai-pm-dev
 
@@ -58,6 +59,16 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+
+  worker:
+    <<: *backend
+    # Restart on code changes, like the api's --reload (watchfiles comes with uvicorn).
+    command: ["watchfiles", "--filter", "python", "python -m app.worker", "app"]
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
   web:
     build:

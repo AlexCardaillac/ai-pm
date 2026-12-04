@@ -424,3 +424,31 @@ async def test_task_history_is_the_tasks_events_newest_first(session: AsyncSessi
 async def test_task_history_of_a_missing_task_is_not_found(session: AsyncSession) -> None:
     with pytest.raises(NotFound):
         await service.task_history(session, 999)
+
+
+# --- queries for the notification rules ----------------------------------------------------
+
+
+async def test_open_tasks_due_on_one_day(session: AsyncSession) -> None:
+    day = TODAY + timedelta(days=1)
+    figures = await _task(session, "Update figures", due_date=day)
+    done = await _task(session, "Already done", due_date=day)
+    await _done(session, done.id)
+    await _task(session, "Later", due_date=day + timedelta(days=1))
+    await _task(session, "No date")
+    found = await service.open_tasks_due_on(session, day)
+    assert [task.id for task in found] == [figures.id]
+
+
+async def test_due_reminders_are_open_tasks_reminded_inside_the_window(
+    session: AsyncSession,
+) -> None:
+    now = datetime(2026, 12, 3, 9, 0, tzinfo=UTC)
+    due = await _task(session, "Call Sam", remind_at=now - timedelta(minutes=4))
+    await _task(session, "Future", remind_at=now + timedelta(minutes=1))
+    await _task(session, "Too old", remind_at=now - timedelta(days=2))
+    finished = await _task(session, "Finished", remind_at=now - timedelta(minutes=1))
+    await _done(session, finished.id)
+    await _task(session, "No reminder")
+    found = await service.due_reminders(session, now=now, since=now - timedelta(hours=24))
+    assert [task.id for task in found] == [due.id]

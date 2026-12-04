@@ -6,5 +6,6 @@ servers, so this feature has no MCP server of its own.
 
 from app.core.features import Feature
 from app.features.chat.api import router
+from app.features.chat.rules import RULES
 
-feature = Feature(name="chat", router=router)
+feature = Feature(name="chat", router=router, rules=RULES)

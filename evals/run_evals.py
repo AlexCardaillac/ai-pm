@@ -272,7 +272,7 @@ def configure(url: str, *, fake: bool) -> None:
         {
             "APP_ENV": "dev",
             "DATABASE_URL": url,
-            "FEATURES": "tasks,chat",
+            "FEATURES": "tasks,chat,push",
             "APP_PASSWORD_HASH": hash_password(EVAL_PASSWORD),
             "APP_ORIGINS": ORIGIN,
             "AGENT_FAKE_MODEL": "true" if fake else "false",

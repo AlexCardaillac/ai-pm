@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     timezone: str = "Australia/Sydney"
 
     # Comma-separated feature packages under app/features, loaded in this order.
-    features: str = "tasks,chat"
+    features: str = "tasks,chat,push"
 
     # Auth: argon2 hash from `just hash-password`; secret that signs the session cookie.
     app_password_hash: SecretStr | None = None
@@ -54,6 +54,12 @@ class Settings(BaseSettings):
     mcp_token: SecretStr = SecretStr(DEV_MCP_TOKEN)
     # Where the agent reaches the MCP servers (this same process).
     mcp_base_url: str = "http://127.0.0.1:8000/mcp"
+
+    # Web Push (M4). Generate the pair once with `just gen-vapid`. The subject is a
+    # "mailto:you@example.com" address push services can contact about problems.
+    vapid_public_key: str | None = None
+    vapid_private_key: SecretStr | None = None
+    vapid_subject: str | None = None
 
     @property
     def feature_names(self) -> list[str]:
@@ -83,7 +89,14 @@ class Settings(BaseSettings):
     def _blank_mcp_token_is_unset(cls, value: object) -> object:
         return DEV_MCP_TOKEN if value in ("", None) else value
 
-    @field_validator("gemini_api_key", "llm_fallback", mode="before")
+    @field_validator(
+        "gemini_api_key",
+        "llm_fallback",
+        "vapid_public_key",
+        "vapid_private_key",
+        "vapid_subject",
+        mode="before",
+    )
     @classmethod
     def _blank_is_none(cls, value: object) -> object:
         return None if value == "" else value

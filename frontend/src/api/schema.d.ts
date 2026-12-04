@@ -181,6 +181,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recent Notifications
+         * @description The newest notifications first, whatever happened to them (sent, held, failed...).
+         */
+        get: operations["recent_notifications_api_notifications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects": {
         parameters: {
             query?: never;
@@ -214,6 +234,89 @@ export interface paths {
         head?: never;
         /** Update Project */
         patch: operations["update_project_api_projects__project_id__patch"];
+        trace?: never;
+    };
+    "/api/push/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Subscriptions */
+        get: operations["list_subscriptions_api_push_subscriptions_get"];
+        put?: never;
+        /**
+         * Subscribe
+         * @description Register this browser for pushes. Sending the same endpoint again refreshes it.
+         */
+        post: operations["subscribe_api_push_subscriptions_post"];
+        /** Unsubscribe */
+        delete: operations["unsubscribe_api_push_subscriptions_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/push/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Test
+         * @description Send a test push to every subscribed device now (no quiet hours, no daily limit).
+         */
+        post: operations["send_test_api_push_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/push/vapid-public-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public Key
+         * @description The server's VAPID public key. 503 `push_not_configured` until .env has the keys.
+         */
+        get: operations["public_key_api_push_vapid_public_key_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Settings */
+        get: operations["read_settings_api_settings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Settings
+         * @description Only the fields sent change. 422 `unknown_rule` for a rule that isn't loaded.
+         */
+        patch: operations["update_settings_api_settings_patch"];
         trace?: never;
     };
     "/api/tasks": {
@@ -487,6 +590,8 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** @enum {string} */
+        HoldReason: "quiet_hours" | "daily_limit";
         /** LoginRequest */
         LoginRequest: {
             /** Password */
@@ -517,6 +622,35 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** @enum {string} */
+        NotificationKind: "info" | "approval";
+        /** NotificationOut */
+        NotificationOut: {
+            /** Body */
+            body: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Error */
+            error: string | null;
+            hold_reason: components["schemas"]["HoldReason"] | null;
+            /** Id */
+            id: number;
+            kind: components["schemas"]["NotificationKind"];
+            /** Rule */
+            rule: string;
+            /** Sent At */
+            sent_at: string | null;
+            status: components["schemas"]["NotificationStatus"];
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+        };
+        /** @enum {string} */
+        NotificationStatus: "pending" | "queued" | "sent" | "failed" | "suppressed" | "summarized";
         /** PendingApproval */
         PendingApproval: {
             /** Actions */
@@ -568,6 +702,21 @@ export interface components {
             /** Name */
             name?: string | null;
         };
+        /** PushResult */
+        PushResult: {
+            /** Failed */
+            failed: number;
+            /**
+             * Removed
+             * @description Expired subscriptions deleted (HTTP 404/410)
+             */
+            removed: number;
+            /**
+             * Sent
+             * @description Devices that accepted the push
+             */
+            sent: number;
+        };
         /** QuickAddIn */
         QuickAddIn: {
             /**
@@ -583,6 +732,20 @@ export interface components {
              */
             typed_at?: string | null;
         };
+        /** QuietHours */
+        QuietHours: {
+            /**
+             * End
+             * Format: time
+             */
+            end: string;
+            /**
+             * Start
+             * Format: time
+             * @description Owner's local time; start == end turns quiet hours off
+             */
+            start: string;
+        };
         /** ResumeIn */
         ResumeIn: {
             /**
@@ -591,10 +754,76 @@ export interface components {
              */
             decisions: components["schemas"]["Decision"][];
         };
+        /** RuleToggle */
+        RuleToggle: {
+            /** Enabled */
+            enabled: boolean;
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+        };
+        /** SettingsOut */
+        SettingsOut: {
+            quiet_hours: components["schemas"]["QuietHours"];
+            /** Rules */
+            rules: components["schemas"]["RuleToggle"][];
+            /**
+             * Timezone
+             * @description From TIMEZONE in .env; read-only here
+             */
+            timezone: string;
+        };
+        /** SettingsPatch */
+        SettingsPatch: {
+            quiet_hours?: components["schemas"]["QuietHours"] | null;
+            /**
+             * Rules
+             * @description Rule name -> on/off
+             */
+            rules?: {
+                [key: string]: boolean;
+            } | null;
+        };
         /** @enum {string} */
         Source: "quick_add" | "chat" | "api";
         /** @enum {string} */
         Status: "todo" | "in_progress" | "blocked" | "done";
+        /**
+         * SubscriptionIn
+         * @description The browser's `PushSubscription.toJSON()`.
+         */
+        SubscriptionIn: {
+            /** Endpoint */
+            endpoint: string;
+            keys: components["schemas"]["SubscriptionKeys"];
+        };
+        /** SubscriptionKeys */
+        SubscriptionKeys: {
+            /** Auth */
+            auth: string;
+            /** P256Dh */
+            p256dh: string;
+        };
+        /** SubscriptionOut */
+        SubscriptionOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: number;
+            /** Last Success At */
+            last_success_at: string | null;
+            /** User Agent */
+            user_agent: string;
+        };
+        /** SubscriptionRemove */
+        SubscriptionRemove: {
+            /** Endpoint */
+            endpoint: string;
+        };
         /** TaskCreate */
         TaskCreate: {
             /**
@@ -873,6 +1102,14 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** VapidKeyOut */
+        VapidKeyOut: {
+            /**
+             * Public Key
+             * @description applicationServerKey for pushManager.subscribe()
+             */
+            public_key: string;
         };
     };
     responses: never;
@@ -1168,6 +1405,37 @@ export interface operations {
             };
         };
     };
+    recent_notifications_api_notifications_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_projects_api_projects_get: {
         parameters: {
             query?: {
@@ -1254,6 +1522,185 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_subscriptions_api_push_subscriptions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionOut"][];
+                };
+            };
+        };
+    };
+    subscribe_api_push_subscriptions_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "user-agent"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubscriptionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unsubscribe_api_push_subscriptions_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubscriptionRemove"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_test_api_push_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushResult"];
+                };
+            };
+        };
+    };
+    public_key_api_push_vapid_public_key_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VapidKeyOut"];
+                };
+            };
+        };
+    };
+    read_settings_api_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsOut"];
+                };
+            };
+        };
+    };
+    update_settings_api_settings_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsOut"];
                 };
             };
             /** @description Validation Error */

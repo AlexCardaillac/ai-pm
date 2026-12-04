@@ -3,7 +3,7 @@
 Each package under `app/features/` exposes `feature = Feature(...)` in its `__init__.py`.
 `FEATURES` in `.env` decides which load. Fields are added as milestones need them:
 `mcp`, `requires_approval`, `prompt_snippet` and `describe_action` arrived with the agent
-(M3), `rules` come with notifications (M4). See docs/DECISIONS.md.
+(M3), `rules` with notifications (M4). See docs/DECISIONS.md.
 """
 
 import importlib
@@ -17,6 +17,7 @@ from fastmcp import FastMCP
 from pydantic import BaseModel
 
 from app.core.events import EventHandler, Subscription
+from app.core.notifications import Rule
 
 FEATURES_PACKAGE = "app.features"
 
@@ -45,6 +46,7 @@ class Feature:
     requires_approval: frozenset[str] = frozenset()  # tool names the owner must approve
     prompt_snippet: str | None = None  # appended to the agent's system prompt
     describe_action: ActionDescriber | None = None  # for this feature's gated tools
+    rules: tuple[Rule, ...] = ()  # notification rules (app.core.notifications)
 
     def subscriptions(self) -> list[Subscription]:
         """One durable subscription (with its own cursor) per event type and handler."""
@@ -57,6 +59,19 @@ class Feature:
             for event_type, handlers in self.subscribers.items()
             for handler in handlers
         ]
+
+
+def all_rules(features: Sequence[Feature]) -> list[Rule]:
+    """Every enabled feature's notification rules. Rule names must be unique."""
+    rules: list[Rule] = []
+    seen: set[str] = set()
+    for feature in features:
+        for rule in feature.rules:
+            if rule.name in seen:
+                raise FeatureError(f"Two notification rules are named {rule.name!r}")
+            seen.add(rule.name)
+            rules.append(rule)
+    return rules
 
 
 def import_feature(name: str) -> Feature:

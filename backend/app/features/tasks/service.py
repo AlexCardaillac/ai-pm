@@ -193,6 +193,21 @@ async def list_tasks(
         return await _query_tasks(session, *conditions)
 
 
+async def open_tasks_due_on(session: AsyncSession, day: date) -> list[TaskOut]:
+    """Unfinished tasks due on `day` (the due-tomorrow push)."""
+    async with session.begin():
+        return await _query_tasks(session, Task.due_date == day, Task.status != "done")
+
+
+async def due_reminders(session: AsyncSession, *, now: datetime, since: datetime) -> list[TaskOut]:
+    """Unfinished tasks whose `remind_at` is in (since, now] (the reminder push). The window
+    keeps a worker that was down for days from sending stale reminders."""
+    async with session.begin():
+        return await _query_tasks(
+            session, Task.remind_at <= now, Task.remind_at > since, Task.status != "done"
+        )
+
+
 async def _create(
     session: AsyncSession, data: TaskCreate, client_id: UUID, source: Source
 ) -> tuple[TaskOut, bool]:
