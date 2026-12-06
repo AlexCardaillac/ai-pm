@@ -3,7 +3,8 @@
 Each package under `app/features/` exposes `feature = Feature(...)` in its `__init__.py`.
 `FEATURES` in `.env` decides which load. Fields are added as milestones need them:
 `mcp`, `requires_approval`, `prompt_snippet` and `describe_action` arrived with the agent
-(M3), `rules` with notifications (M4). See docs/DECISIONS.md.
+(M3), `rules` with notifications (M4), `public_router` with Google (M5). See
+docs/DECISIONS.md.
 """
 
 import importlib
@@ -40,6 +41,9 @@ class Feature:
     name: str
     depends_on: tuple[str, ...] = ()
     router: APIRouter | None = None  # mounted under /api, behind the session cookie
+    # Mounted under /api with no session check, for redirects from other sites (an OAuth
+    # callback can't carry the SameSite=Strict cookie). Each route must check its own input.
+    public_router: APIRouter | None = None
     subscribers: Mapping[str, tuple[EventHandler, ...]] = field(default_factory=_no_subscribers)
     settings_model: type[BaseModel] | None = None
     mcp: FastMCP | None = None  # mounted at /mcp/<name>/; its tools are given to the agent

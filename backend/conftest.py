@@ -28,7 +28,7 @@ os.environ.update(
         "APP_ENV": "test",
         "DATABASE_URL": _test_database_url(),
         "TIMEZONE": "Australia/Sydney",
-        "FEATURES": "tasks,chat,push",
+        "FEATURES": "tasks,chat,push,google",
         "APP_ORIGINS": TEST_ORIGIN,
         "APP_PASSWORD_HASH": PasswordHasher().hash(TEST_PASSWORD),
         # Never send traces anywhere, whatever the developer's shell has set.
@@ -42,6 +42,10 @@ os.environ.update(
         "VAPID_PUBLIC_KEY": "",
         "VAPID_PRIVATE_KEY": "",
         "VAPID_SUBJECT": "",
+        # Google: fake client values; requests only go through use_transport (oauth.py).
+        "GOOGLE_CLIENT_ID": "test-client.apps.googleusercontent.com",
+        "GOOGLE_CLIENT_SECRET": "test-client-secret",
+        "TOKEN_ENCRYPTION_KEY": "dGVzdC1vbmx5LWtleS10ZXN0LW9ubHkta2V5LXRlc3Q=",
     }
 )
 

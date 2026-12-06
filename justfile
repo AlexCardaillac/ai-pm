@@ -50,6 +50,11 @@ gen-mcp-token:
 gen-vapid:
     uv run python ../scripts/gen_vapid.py
 
+# Print a TOKEN_ENCRYPTION_KEY line for .env (encrypts the stored Google token)
+[working-directory: 'backend']
+gen-token-key:
+    uv run python ../scripts/gen_token_key.py
+
 # Copy the tutorial's SQLite pm.db into Postgres, e.g. `just import-tutorial C:\old\pm.db`
 [working-directory: 'backend']
 import-tutorial PATH: migrate

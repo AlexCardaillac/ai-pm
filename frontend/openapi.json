@@ -176,6 +176,29 @@
         ],
         "title": "ChatStreamEvent"
       },
+      "ConnectOut": {
+        "properties": {
+          "authorization_url": {
+            "description": "Open this page to let the app use the calendar",
+            "title": "Authorization Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "authorization_url"
+        ],
+        "title": "ConnectOut",
+        "type": "object"
+      },
+      "ConnectionStatus": {
+        "enum": [
+          "not_configured",
+          "not_connected",
+          "connected",
+          "needs_reconnect"
+        ],
+        "type": "string"
+      },
       "Decision": {
         "additionalProperties": false,
         "properties": {
@@ -275,6 +298,50 @@
           "data"
         ],
         "title": "ErrorEvent",
+        "type": "object"
+      },
+      "GoogleStatus": {
+        "properties": {
+          "connected_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connected At"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why a reconnect is needed",
+            "title": "Error"
+          },
+          "scopes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Scopes",
+            "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ConnectionStatus"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "GoogleStatus",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -1665,6 +1732,40 @@
         ],
         "title": "VapidKeyOut",
         "type": "object"
+      },
+      "WorkingHours": {
+        "description": "When free slots may be offered, in the owner's timezone. Stored under settings key\n\"google\".",
+        "properties": {
+          "work_days": {
+            "default": [
+              0,
+              1,
+              2,
+              3,
+              4
+            ],
+            "description": "Weekdays slots may fall on, Monday = 0",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Work Days",
+            "type": "array"
+          },
+          "work_end": {
+            "default": "17:30:00",
+            "format": "time",
+            "title": "Work End",
+            "type": "string"
+          },
+          "work_start": {
+            "default": "09:00:00",
+            "format": "time",
+            "title": "Work Start",
+            "type": "string"
+          }
+        },
+        "title": "WorkingHours",
+        "type": "object"
       }
     }
   },
@@ -2019,6 +2120,125 @@
         "summary": "Usage",
         "tags": [
           "chat"
+        ]
+      }
+    },
+    "/api/google/connect": {
+      "post": {
+        "description": "Start connecting: open the returned URL. Google sends the browser back to\n<this page's origin>/api/google/callback, which must be registered in Google Cloud.",
+        "operationId": "connect_api_google_connect_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Connect",
+        "tags": [
+          "google"
+        ]
+      }
+    },
+    "/api/google/disconnect": {
+      "post": {
+        "description": "Forget the stored token and ask Google to revoke it.",
+        "operationId": "disconnect_api_google_disconnect_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Disconnect",
+        "tags": [
+          "google"
+        ]
+      }
+    },
+    "/api/google/settings": {
+      "get": {
+        "description": "Working hours for free slots.",
+        "operationId": "read_settings_api_google_settings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkingHours"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Settings",
+        "tags": [
+          "google"
+        ]
+      },
+      "put": {
+        "operationId": "write_settings_api_google_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkingHours"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkingHours"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Write Settings",
+        "tags": [
+          "google"
+        ]
+      }
+    },
+    "/api/google/status": {
+      "get": {
+        "operationId": "status_api_google_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Status",
+        "tags": [
+          "google"
         ]
       }
     },

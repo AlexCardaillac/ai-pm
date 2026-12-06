@@ -53,6 +53,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return Health(status="ok", version=__version__)
 
     public.include_router(auth_router)
+    for feature in features:
+        if feature.public_router is not None:
+            public.include_router(feature.public_router)
     app.include_router(public)
 
     app.include_router(notifications_router, prefix="/api", dependencies=[Depends(require_auth)])

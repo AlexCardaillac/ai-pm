@@ -85,7 +85,7 @@ async def test_the_agent_reaches_the_tools_over_http_with_the_token(app: FastAPI
     settings = get_settings()
     # The app builds one authenticated HTTP client per feature with an MCP server.
     targets = http_targets(app.state.features, base_url=settings.mcp_base_url, token="t")
-    assert list(targets) == ["tasks"]
+    assert list(targets) == ["tasks", "google"]
     async with mcp_http(app):
         good = Client(
             StreamableHttpTransport(

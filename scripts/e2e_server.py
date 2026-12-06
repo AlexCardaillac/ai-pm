@@ -54,7 +54,7 @@ def main() -> None:
         {
             "APP_ENV": "dev",
             "DATABASE_URL": url,
-            "FEATURES": "tasks,chat,push",
+            "FEATURES": "tasks,chat,push,google",
             "APP_PASSWORD_HASH": hash_password(E2E_PASSWORD),
             "APP_ORIGINS": WEB_ORIGIN,
             "AGENT_FAKE_MODEL": "true",
@@ -65,6 +65,11 @@ def main() -> None:
             "VAPID_PUBLIC_KEY": "",
             "VAPID_PRIVATE_KEY": "",
             "VAPID_SUBJECT": "",
+            # A fake OAuth client: Connect builds a consent URL, which the e2e tests intercept.
+            # Nothing here can exchange a code, so Google is never called.
+            "GOOGLE_CLIENT_ID": "e2e-client.apps.googleusercontent.com",
+            "GOOGLE_CLIENT_SECRET": "e2e-client-secret",
+            "TOKEN_ENCRYPTION_KEY": "ZTJlLW9ubHkta2V5LWUyZS1vbmx5LWtleS1lMmUtb24=",
         }
     )
 

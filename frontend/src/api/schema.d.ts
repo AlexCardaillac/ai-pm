@@ -161,6 +161,85 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/google/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect
+         * @description Start connecting: open the returned URL. Google sends the browser back to
+         *     <this page's origin>/api/google/callback, which must be registered in Google Cloud.
+         */
+        post: operations["connect_api_google_connect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/google/disconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Disconnect
+         * @description Forget the stored token and ask Google to revoke it.
+         */
+        post: operations["disconnect_api_google_disconnect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/google/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Settings
+         * @description Working hours for free slots.
+         */
+        get: operations["read_settings_api_google_settings_get"];
+        /** Write Settings */
+        put: operations["write_settings_api_google_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/google/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Status */
+        get: operations["status_api_google_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -530,6 +609,16 @@ export interface components {
          * @description One event of the chat stream (documents the SSE payloads for the TypeScript types).
          */
         ChatStreamEvent: components["schemas"]["TokenEvent"] | components["schemas"]["ToolStartEvent"] | components["schemas"]["ToolEndEvent"] | components["schemas"]["ApprovalRequiredEvent"] | components["schemas"]["DoneEvent"] | components["schemas"]["ErrorEvent"];
+        /** ConnectOut */
+        ConnectOut: {
+            /**
+             * Authorization Url
+             * @description Open this page to let the app use the calendar
+             */
+            authorization_url: string;
+        };
+        /** @enum {string} */
+        ConnectionStatus: "not_configured" | "not_connected" | "connected" | "needs_reconnect";
         /** Decision */
         Decision: {
             /**
@@ -574,6 +663,22 @@ export interface components {
              * @enum {string}
              */
             event: "error";
+        };
+        /** GoogleStatus */
+        GoogleStatus: {
+            /** Connected At */
+            connected_at?: string | null;
+            /**
+             * Error
+             * @description Why a reconnect is needed
+             */
+            error?: string | null;
+            /**
+             * Scopes
+             * @default []
+             */
+            scopes: string[];
+            status: components["schemas"]["ConnectionStatus"];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1111,6 +1216,37 @@ export interface components {
              */
             public_key: string;
         };
+        /**
+         * WorkingHours
+         * @description When free slots may be offered, in the owner's timezone. Stored under settings key
+         *     "google".
+         */
+        WorkingHours: {
+            /**
+             * Work Days
+             * @description Weekdays slots may fall on, Monday = 0
+             * @default [
+             *       0,
+             *       1,
+             *       2,
+             *       3,
+             *       4
+             *     ]
+             */
+            work_days: number[];
+            /**
+             * Work End
+             * Format: time
+             * @default 17:30:00
+             */
+            work_end: string;
+            /**
+             * Work Start
+             * Format: time
+             * @default 09:00:00
+             */
+            work_start: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -1381,6 +1517,117 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UsageOut"];
+                };
+            };
+        };
+    };
+    connect_api_google_connect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectOut"];
+                };
+            };
+        };
+    };
+    disconnect_api_google_disconnect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    read_settings_api_google_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkingHours"];
+                };
+            };
+        };
+    };
+    write_settings_api_google_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkingHours"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkingHours"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    status_api_google_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleStatus"];
                 };
             };
         };

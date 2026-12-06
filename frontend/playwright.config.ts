@@ -36,7 +36,9 @@ export default defineConfig({
       timeout: 120_000,
     },
     {
-      command: `pnpm build && pnpm preview --port ${WEB_PORT} --strictPort`,
+      // Its own build folder, and past Vite's one-preview lock, so `just e2e` can run while
+      // `just phone` serves dist/ to the phone on port 4173.
+      command: `pnpm exec tsc -b && pnpm exec vite build --outDir dist-e2e && pnpm exec vite preview --outDir dist-e2e --port ${WEB_PORT} --strictPort --bypass-lock`,
       url: `http://localhost:${WEB_PORT}`,
       env: { VITE_API_PROXY: `http://127.0.0.1:${API_PORT}` },
       reuseExistingServer: false,

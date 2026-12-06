@@ -10,7 +10,7 @@ const panels = features.flatMap((feature) =>
   feature.settingsPanel ? [{ name: feature.name, Panel: feature.settingsPanel }] : [],
 )
 
-/** Shell settings: notifications, the features' panels, install help, log out. Google arrives in M5. */
+/** Shell settings: notifications, the features' panels (chat usage, Google), install help, log out. */
 export default function Settings() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()

@@ -34,10 +34,11 @@ from sqlalchemy import (
     func,
     select,
 )
-from sqlalchemy.dialects.postgresql import JSONB, insert
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.core.app_settings import AppSetting, load_setting, save_setting
 from app.core.clock import now_utc, owner_today, owner_tz
 from app.core.errors import Invalid
 from app.core.events import Event, Subscription, emit
@@ -88,15 +89,6 @@ class Notification(Base):
     error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-
-
-class AppSetting(Base):
-    """Owner preferences the app can change (the `settings` table): key -> JSON."""
-
-    __tablename__ = "settings"
-
-    key: Mapped[str] = mapped_column(String(100), primary_key=True)
-    value: Mapped[dict[str, Any]] = mapped_column(JSONB)
 
 
 NOTIFICATION_MODELS = (Notification, AppSetting)
@@ -157,17 +149,11 @@ class NotificationPrefs(BaseModel):
 
 
 async def load_prefs(session: AsyncSession) -> NotificationPrefs:
-    row = await session.get(AppSetting, PREFS_KEY)
-    return NotificationPrefs() if row is None else NotificationPrefs.model_validate(row.value)
+    return await load_setting(session, PREFS_KEY, NotificationPrefs)
 
 
 async def save_prefs(session: AsyncSession, prefs: NotificationPrefs) -> None:
-    value = prefs.model_dump(mode="json")
-    await session.execute(
-        insert(AppSetting)
-        .values(key=PREFS_KEY, value=value)
-        .on_conflict_do_update(index_elements=[AppSetting.key], set_={"value": value})
-    )
+    await save_setting(session, PREFS_KEY, prefs)
 
 
 # --- the pipeline ----------------------------------------------------------------------------

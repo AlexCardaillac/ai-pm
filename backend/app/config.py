@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     timezone: str = "Australia/Sydney"
 
     # Comma-separated feature packages under app/features, loaded in this order.
-    features: str = "tasks,chat,push"
+    features: str = "tasks,chat,push,google"
 
     # Auth: argon2 hash from `just hash-password`; secret that signs the session cookie.
     app_password_hash: SecretStr | None = None
@@ -60,6 +60,13 @@ class Settings(BaseSettings):
     vapid_public_key: str | None = None
     vapid_private_key: SecretStr | None = None
     vapid_subject: str | None = None
+
+    # Google Calendar (M5): a "Web application" OAuth client from Google Cloud Console. The
+    # redirect URI is <the app's origin>/api/google/callback, one per origin you use.
+    google_client_id: str | None = None
+    google_client_secret: SecretStr | None = None
+    # Fernet key that encrypts the stored Google token. Generate with `just gen-token-key`.
+    token_encryption_key: SecretStr | None = None
 
     @property
     def feature_names(self) -> list[str]:
@@ -95,6 +102,9 @@ class Settings(BaseSettings):
         "vapid_public_key",
         "vapid_private_key",
         "vapid_subject",
+        "google_client_id",
+        "google_client_secret",
+        "token_encryption_key",
         mode="before",
     )
     @classmethod

@@ -1,9 +1,10 @@
 """Real-model agent evals. Run through `just evals --model <id>` (it runs from backend/).
 
 Each case in `evals/cases.yaml` runs on a throwaway `aipm_evals` database: the runner empties
-it, creates the case's seed tasks, sends the case's messages through the real chat API
-(in-process, with the tasks MCP server in memory), answers any approval card, then grades the
-tools that ran, the tasks left in the database and the final reply.
+it, creates the case's seed tasks and fake calendar, sends the case's messages through the
+real chat API (in-process, with the MCP servers in memory), answers any approval card, then
+grades the tools that ran, the tasks left in the database, the events booked and the reply.
+The calendar is always a FakeCalendar: evals never reach Google.
 
     just evals --model gemini-3.5-flash-lite
     just evals --model gemini-3.5-flash-lite --model gemini-3.8-flash   # one report, compared
@@ -26,7 +27,8 @@ import sys
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from datetime import time as clock
 from pathlib import Path
 from typing import Any
 
@@ -57,6 +59,7 @@ class Case:
     turns: list[Json]
     expect: Json
     seed: list[Json] = field(default_factory=list[Json])
+    calendar: list[Json] = field(default_factory=list[Json])
 
 
 def load_cases(path: Path = CASES_FILE) -> list[Case]:
@@ -70,6 +73,7 @@ def load_cases(path: Path = CASES_FILE) -> list[Case]:
             turns=list(raw["turns"]),
             expect=dict(raw.get("expect") or {}),
             seed=list(raw.get("seed") or []),
+            calendar=list(raw.get("calendar") or []),
         )
         if case.id in seen:
             raise SystemExit(f"Duplicate case id {case.id!r} in {path.name}")
@@ -185,8 +189,48 @@ def check_task(check: Json, tasks: list[Json], today: date) -> list[str]:
     return failures
 
 
+def check_booking(check: Json, booked: list[Any], today: date) -> list[str]:
+    """One expected new event: summary substring, then day (+N), start ("HH:MM"), minutes,
+    day_between [+a, +b]. Times are the owner's."""
+    from app.core.clock import owner_tz
+
+    summary = str(check["summary"]).lower()
+    found = [event for event in booked if summary in event.summary.lower()]
+    if len(found) != 1:
+        return [f'{len(found)} new events match "{check["summary"]}", expected 1']
+    event = found[0]
+    start = event.start.astimezone(owner_tz())
+    minutes = (event.end - event.start).total_seconds() / 60
+    failures: list[str] = []
+    if "day" in check and start.date() != (day := offset(check["day"], today)):
+        failures.append(f'"{event.summary}" is on {start.date()}, expected {day}')
+    if "day_between" in check:
+        first, last = (offset(value, today) for value in check["day_between"])
+        if first is None or last is None or not first <= start.date() <= last:
+            failures.append(f'"{event.summary}" is on {start.date()}, expected {first} to {last}')
+    if "start" in check and f"{start:%H:%M}" != check["start"]:
+        failures.append(f'"{event.summary}" starts at {start:%H:%M}, expected {check["start"]}')
+    if "minutes" in check and minutes != check["minutes"]:
+        failures.append(f'"{event.summary}" lasts {minutes:g} minutes, expected {check["minutes"]}')
+    return failures
+
+
+def overlaps_busy(booked: list[Any], seeded: list[Any]) -> list[str]:
+    return [
+        f'"{new.summary}" overlaps "{old.summary}"'
+        for new in booked
+        for old in seeded
+        if old.busy and new.start < old.end and new.end > old.start
+    ]
+
+
 def grade(
-    expect: Json, transcript: Transcript, before: list[Json], after: list[Json], today: date
+    expect: Json,
+    transcript: Transcript,
+    before: list[Json],
+    after: list[Json],
+    today: date,
+    calendar: Any = None,
 ) -> list[str]:
     failures = list(transcript.errors)
     ran = set(transcript.tools)
@@ -204,6 +248,14 @@ def grade(
         failures.append(f"{len(after)} tasks, expected {expect['count']}")
     for check in expect.get("tasks") or []:
         failures.extend(check_task(check, after, today))
+    if calendar is not None:
+        booked = calendar.created
+        if "booked" in expect and len(booked) != expect["booked"]:
+            failures.append(f"booked {len(booked)} events, expected {expect['booked']}")
+        for check in expect.get("events") or []:
+            failures.extend(check_booking(check, booked, today))
+        seeded = [event for event in calendar.events if event.id.startswith("seed-")]
+        failures.extend(overlaps_busy(booked, seeded))
     reply = transcript.reply.lower()
     for needed in expect.get("reply_mentions") or []:
         if str(needed).lower() not in reply:
@@ -272,7 +324,7 @@ def configure(url: str, *, fake: bool) -> None:
         {
             "APP_ENV": "dev",
             "DATABASE_URL": url,
-            "FEATURES": "tasks,chat,push",
+            "FEATURES": "tasks,chat,push,google",
             "APP_PASSWORD_HASH": hash_password(EVAL_PASSWORD),
             "APP_ORIGINS": ORIGIN,
             "AGENT_FAKE_MODEL": "true" if fake else "false",
@@ -281,6 +333,10 @@ def configure(url: str, *, fake: bool) -> None:
             "PLANNING_DAILY_QUOTA": "100000",
             "LANGSMITH_TRACING": "false",
             "LANGCHAIN_TRACING_V2": "false",
+            # The calendar is a FakeCalendar per case; nothing may reach Google.
+            "GOOGLE_CLIENT_ID": "",
+            "GOOGLE_CLIENT_SECRET": "",
+            "TOKEN_ENCRYPTION_KEY": "",
         }
     )
     if fake:
@@ -365,25 +421,29 @@ class Runner:
         async with get_engine().begin() as conn:
             await conn.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
 
+        from app.features.google.client import use_calendar
+
         today = owner_today()
         await seed(http, case.seed, today)
+        calendar = await seed_calendar(http, case.calendar, today)
         before = (await http.get("/api/tasks")).json()
         started = time.perf_counter()
         transcript = Transcript()
         response = await http.post("/api/chat/threads", json={})
         thread = response.json()["id"]
-        for turn in case.turns:
-            transcript.reply = ""
-            body = {"text": render(str(turn["say"]), today), "plan": bool(turn.get("plan"))}
-            response = await http.post(f"/api/chat/threads/{thread}/messages", json=body)
-            if await self.answer(http, thread, turn, response, transcript):
-                transcript.errors.append("still waiting for approval after several rounds")
-        runs = get_runs(_AppRequest(app))  # type: ignore[arg-type]
-        await runs.wait_idle()
+        with use_calendar(calendar):
+            for turn in case.turns:
+                transcript.reply = ""
+                body = {"text": render(str(turn["say"]), today), "plan": bool(turn.get("plan"))}
+                response = await http.post(f"/api/chat/threads/{thread}/messages", json=body)
+                if await self.answer(http, thread, turn, response, transcript):
+                    transcript.errors.append("still waiting for approval after several rounds")
+            runs = get_runs(_AppRequest(app))  # type: ignore[arg-type]
+            await runs.wait_idle()
         seconds = time.perf_counter() - started
         after = (await http.get("/api/tasks")).json()
         usage = (await http.get("/api/chat/usage")).json()
-        failures = grade(case.expect, transcript, before, after, today)
+        failures = grade(case.expect, transcript, before, after, today, calendar)
         return CaseResult(case, failures, transcript, seconds, usage)
 
     async def answer(
@@ -414,6 +474,41 @@ class Runner:
 class _AppRequest:
     def __init__(self, app: Any) -> None:
         self.app = app
+
+
+async def seed_calendar(http: Any, events: list[Json], today: date) -> Any:
+    """A FakeCalendar holding the case's events: {summary, day (+N), start and end ("HH:MM"),
+    or all_day: true; busy: false for "show as free"}. Every day is a working day, so a case
+    doesn't depend on the weekday it runs on."""
+    from app.core.clock import owner_tz
+    from app.features.google.client import CalendarEvent
+    from app.features.google.fake import FakeCalendar
+
+    hours = {"work_start": "09:00", "work_end": "17:30", "work_days": list(range(7))}
+    (await http.put("/api/google/settings", json=hours)).raise_for_status()
+    tz = owner_tz()
+    seeded: list[CalendarEvent] = []
+    for n, raw in enumerate(events):
+        day = offset(raw["day"], today)
+        assert day is not None
+        if raw.get("all_day"):
+            start = datetime.combine(day, clock(), tzinfo=tz)
+            end = datetime.combine(day + timedelta(days=1), clock(), tzinfo=tz)
+        else:
+            start = datetime.combine(day, clock.fromisoformat(raw["start"]), tzinfo=tz)
+            end = datetime.combine(day, clock.fromisoformat(raw["end"]), tzinfo=tz)
+        seeded.append(
+            CalendarEvent(
+                id=f"seed-{n}",
+                summary=str(raw["summary"]),
+                start=start,
+                end=end,
+                all_day=bool(raw.get("all_day")),
+                busy=bool(raw.get("busy", True)),
+                description=str(raw.get("description", "")),
+            )
+        )
+    return FakeCalendar(events=seeded)
 
 
 async def seed(http: Any, tasks: list[Json], today: date) -> None:
