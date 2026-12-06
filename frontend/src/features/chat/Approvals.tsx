@@ -1,4 +1,5 @@
-import { Link, useNavigate } from 'react-router'
+import { useEffect, useRef } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
 
 import { useToast } from '../../shell/useToast.ts'
 import { ApprovalCard } from './parts.tsx'
@@ -7,9 +8,11 @@ import { timeLabel } from './time.ts'
 import type { Approval, Decision } from './types.ts'
 import { useChatRun } from './useChatRun.ts'
 
-/** Every action waiting for approval, across chats. The approval push (M4) opens this screen. */
+/** Every action waiting for approval, across chats. The approval push opens this screen at
+ * `/approvals#<thread_id>`, and that item is scrolled to and highlighted. */
 export default function Approvals() {
   const approvals = useApprovals()
+  const highlighted = decodeURIComponent(useLocation().hash.slice(1))
 
   return (
     <div className="flex flex-col gap-4 py-6">
@@ -23,14 +26,23 @@ export default function Approvals() {
         <p className="py-12 text-center text-zinc-500">Nothing waits for your approval.</p>
       )}
       {approvals.data?.map((approval) => (
-        <ApprovalItem key={approval.thread_id} approval={approval} />
+        <ApprovalItem
+          key={approval.thread_id}
+          approval={approval}
+          highlighted={approval.thread_id === highlighted}
+        />
       ))}
     </div>
   )
 }
 
-function ApprovalItem({ approval }: { approval: Approval }) {
+function ApprovalItem({ approval, highlighted }: { approval: Approval; highlighted: boolean }) {
   const { busy, execute } = useChatRun()
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (highlighted) ref.current?.scrollIntoView({ block: 'center' })
+  }, [highlighted])
   const toast = useToast()
   const navigate = useNavigate()
   const chat = `/chat/${approval.thread_id}`
@@ -49,20 +61,27 @@ function ApprovalItem({ approval }: { approval: Approval }) {
   }
 
   return (
-    <ApprovalCard
-      actions={approval.actions}
-      busy={busy}
-      onDecide={(decisions) => void decide(decisions)}
-      heading={
-        <p className="flex justify-between gap-2 text-sm">
-          <Link to={chat} className="truncate font-semibold text-sky-700 dark:text-sky-400">
-            {approval.thread_title}
-          </Link>
-          <time dateTime={approval.requested_at} className="text-zinc-500">
-            {timeLabel(approval.requested_at)}
-          </time>
-        </p>
-      }
-    />
+    <div
+      ref={ref}
+      id={`approval-${approval.thread_id}`}
+      data-highlighted={highlighted || undefined}
+      className={highlighted ? 'rounded-2xl ring-2 ring-sky-500 ring-offset-2 dark:ring-offset-zinc-950' : undefined}
+    >
+      <ApprovalCard
+        actions={approval.actions}
+        busy={busy}
+        onDecide={(decisions) => void decide(decisions)}
+        heading={
+          <p className="flex justify-between gap-2 text-sm">
+            <Link to={chat} className="truncate font-semibold text-sky-700 dark:text-sky-400">
+              {approval.thread_title}
+            </Link>
+            <time dateTime={approval.requested_at} className="text-zinc-500">
+              {timeLabel(approval.requested_at)}
+            </time>
+          </p>
+        }
+      />
+    </div>
   )
 }

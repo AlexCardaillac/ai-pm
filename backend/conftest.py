@@ -38,6 +38,10 @@ os.environ.update(
         "AGENT_FAKE_MODEL": "false",
         "GEMINI_API_KEY": "",
         "LLM_FALLBACK": "",
+        # ... and never a real push service: tests fake the sender, whatever .env holds.
+        "VAPID_PUBLIC_KEY": "",
+        "VAPID_PRIVATE_KEY": "",
+        "VAPID_SUBJECT": "",
     }
 )
 

@@ -3,12 +3,14 @@ import { useNavigate } from 'react-router'
 
 import { api } from '../api/client.ts'
 import { features } from '../features/index.ts'
+import { NotificationHistory } from './NotificationHistory.tsx'
+import { NotificationSettings } from './NotificationSettings.tsx'
 
 const panels = features.flatMap((feature) =>
   feature.settingsPanel ? [{ name: feature.name, Panel: feature.settingsPanel }] : [],
 )
 
-/** Shell settings. Push, quiet hours and Google arrive with their milestones. */
+/** Shell settings: notifications, the features' panels, install help, log out. Google arrives in M5. */
 export default function Settings() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -24,11 +26,13 @@ export default function Settings() {
   return (
     <div className="flex flex-col gap-6 py-6">
       <h1 className="text-2xl font-bold">Settings</h1>
+      <NotificationSettings />
       {panels.map(({ name, Panel }) => (
         <section key={name}>
           <Panel />
         </section>
       ))}
+      <NotificationHistory />
       <section className="flex flex-col gap-2 text-sm">
         <h2 className="font-semibold">Install on your phone</h2>
         <p>iPhone: open in Safari, tap Share, then Add to Home Screen.</p>

@@ -3,7 +3,9 @@
 Recreates a throwaway database (`aipm_e2e` on the dev Postgres, or E2E_DATABASE_URL),
 migrates it, and serves the API on 127.0.0.1:8001 with a known test password. The agent uses
 the keyword fake model (AGENT_FAKE_MODEL), so chat works without a Gemini key or any real
-model call. Never point it at a database you care about: it is dropped on every start.
+model call. The worker's scheduler runs in the same process, so rules fire and the
+notification history fills; with no VAPID keys, every push is recorded as failed and nothing
+leaves the machine. Never point it at a database you care about: it is dropped on every start.
 """
 
 import os
@@ -60,6 +62,9 @@ def main() -> None:
             "LLM_FALLBACK": "",
             "LANGSMITH_TRACING": "false",
             "MCP_BASE_URL": f"http://127.0.0.1:{PORT}/mcp",
+            "VAPID_PUBLIC_KEY": "",
+            "VAPID_PRIVATE_KEY": "",
+            "VAPID_SUBJECT": "",
         }
     )
 
@@ -77,14 +82,31 @@ def main() -> None:
 
     run_async(setup_checkpoints(url))
 
+    from zoneinfo import ZoneInfo
+
     import uvicorn
 
+    from app.config import get_settings
+    from app.core.features import load_features
+    from app.db import get_sessionmaker
     from app.main import create_app
+    from app.worker import build_scheduler
 
     server = uvicorn.Server(uvicorn.Config(create_app(), host="127.0.0.1", port=PORT))
+
+    async def serve() -> None:
+        settings = get_settings()
+        features = load_features(settings.feature_names)
+        scheduler = build_scheduler(features, get_sessionmaker(), ZoneInfo(settings.timezone))
+        scheduler.start()
+        try:
+            await server.serve()
+        finally:
+            scheduler.shutdown(wait=False)
+
     # psycopg async needs a selector loop on Windows (app.db.run_async).
     factory = asyncio.SelectorEventLoop if sys.platform == "win32" else None
-    asyncio.run(server.serve(), loop_factory=factory)
+    asyncio.run(serve(), loop_factory=factory)
 
 
 if __name__ == "__main__":

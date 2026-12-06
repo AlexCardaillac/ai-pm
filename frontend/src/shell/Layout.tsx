@@ -8,6 +8,7 @@ import type { RouteHandle } from '../features/types.ts'
 import { onOutboxDrop, startOutbox } from '../lib/outbox.ts'
 import { meQueryKey, useAuth } from './auth.ts'
 import { useOnline } from './online.ts'
+import { onOpenUrl } from './push.ts'
 import { useToast } from './useToast.ts'
 
 const navItems = features
@@ -32,6 +33,9 @@ export default function Layout() {
   const hideFloatingAction = useMatches().some((match) => hidesFloatingAction(match.handle))
 
   useEffect(() => startOutbox(), [])
+
+  // A tapped push routes the open app to its screen (src/sw.ts), without a reload.
+  useEffect(() => onOpenUrl((url) => void navigate(url)), [navigate])
 
   useEffect(
     () =>
