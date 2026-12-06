@@ -17,6 +17,7 @@ async def test_settings_defaults_list_every_rule(auth_client: httpx.AsyncClient)
         "tasks.reminder": True,
         "tasks.unblocked": True,
         "agent.approval": True,
+        "briefing.morning": True,
     }
 
 

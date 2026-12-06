@@ -106,6 +106,106 @@
         "title": "AuthStatus",
         "type": "object"
       },
+      "BriefingOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "dismissed": {
+            "title": "Dismissed",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "source": {
+            "$ref": "#/components/schemas/BriefingSource",
+            "description": "planning or routine model, the fallback, or the template"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "date",
+          "text",
+          "source",
+          "model",
+          "created_at",
+          "dismissed"
+        ],
+        "title": "BriefingOut",
+        "type": "object"
+      },
+      "BriefingSettings": {
+        "description": "Stored under settings key \"briefing\". The briefing runs Monday to Friday.",
+        "properties": {
+          "time": {
+            "default": "07:30:00",
+            "description": "Owner's local time, 05:00 to 10:30",
+            "format": "time",
+            "title": "Time",
+            "type": "string"
+          }
+        },
+        "title": "BriefingSettings",
+        "type": "object"
+      },
+      "BriefingSource": {
+        "enum": [
+          "planning",
+          "routine",
+          "fallback",
+          "template"
+        ],
+        "type": "string"
+      },
+      "BriefingToday": {
+        "properties": {
+          "briefing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BriefingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "briefing"
+        ],
+        "title": "BriefingToday",
+        "type": "object"
+      },
       "ChatMessageOut": {
         "properties": {
           "id": {
@@ -1874,6 +1974,125 @@
         "summary": "Me",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/briefing/send": {
+      "post": {
+        "description": "Write today's briefing if needed and push it now, whatever the time.",
+        "operationId": "send_api_briefing_send_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Send",
+        "tags": [
+          "briefing"
+        ]
+      }
+    },
+    "/api/briefing/settings": {
+      "get": {
+        "operationId": "read_settings_api_briefing_settings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefingSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Settings",
+        "tags": [
+          "briefing"
+        ]
+      },
+      "put": {
+        "operationId": "write_settings_api_briefing_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BriefingSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefingSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Write Settings",
+        "tags": [
+          "briefing"
+        ]
+      }
+    },
+    "/api/briefing/today": {
+      "get": {
+        "description": "Today's briefing (owner's date), or null before it is written.",
+        "operationId": "today_api_briefing_today_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefingToday"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Today",
+        "tags": [
+          "briefing"
+        ]
+      }
+    },
+    "/api/briefing/today/dismiss": {
+      "post": {
+        "description": "Hide today's card on the Today screen.",
+        "operationId": "dismiss_api_briefing_today_dismiss_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Dismiss",
+        "tags": [
+          "briefing"
         ]
       }
     },

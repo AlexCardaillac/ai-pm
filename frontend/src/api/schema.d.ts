@@ -75,6 +75,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/briefing/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send
+         * @description Write today's briefing if needed and push it now, whatever the time.
+         */
+        post: operations["send_api_briefing_send_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/briefing/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Settings */
+        get: operations["read_settings_api_briefing_settings_get"];
+        /** Write Settings */
+        put: operations["write_settings_api_briefing_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/briefing/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Today
+         * @description Today's briefing (owner's date), or null before it is written.
+         */
+        get: operations["today_api_briefing_today_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/briefing/today/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss
+         * @description Hide today's card on the Today screen.
+         */
+        post: operations["dismiss_api_briefing_today_dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/chat/threads": {
         parameters: {
             query?: never;
@@ -589,6 +667,53 @@ export interface components {
              * @constant
              */
             authenticated: true;
+        };
+        /** BriefingOut */
+        BriefingOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Dismissed */
+            dismissed: boolean;
+            /** Id */
+            id: number;
+            /** Model */
+            model: string | null;
+            /** @description planning or routine model, the fallback, or the template */
+            source: components["schemas"]["BriefingSource"];
+            /** Text */
+            text: string;
+        };
+        /**
+         * BriefingSettings
+         * @description Stored under settings key "briefing". The briefing runs Monday to Friday.
+         */
+        BriefingSettings: {
+            /**
+             * Time
+             * Format: time
+             * @description Owner's local time, 05:00 to 10:30
+             * @default 07:30:00
+             */
+            time: string;
+        };
+        /** @enum {string} */
+        BriefingSource: "planning" | "routine" | "fallback" | "template";
+        /** BriefingToday */
+        BriefingToday: {
+            briefing: components["schemas"]["BriefingOut"] | null;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
         };
         /** ChatMessageOut */
         ChatMessageOut: {
@@ -1344,6 +1469,117 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Me"];
                 };
+            };
+        };
+    };
+    send_api_briefing_send_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BriefingOut"];
+                };
+            };
+        };
+    };
+    read_settings_api_briefing_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BriefingSettings"];
+                };
+            };
+        };
+    };
+    write_settings_api_briefing_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BriefingSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BriefingSettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    today_api_briefing_today_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BriefingToday"];
+                };
+            };
+        };
+    };
+    dismiss_api_briefing_today_dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

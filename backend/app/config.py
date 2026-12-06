@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     timezone: str = "Australia/Sydney"
 
     # Comma-separated feature packages under app/features, loaded in this order.
-    features: str = "tasks,chat,push,google"
+    features: str = "tasks,chat,push,google,briefing"
 
     # Auth: argon2 hash from `just hash-password`; secret that signs the session cookie.
     app_password_hash: SecretStr | None = None

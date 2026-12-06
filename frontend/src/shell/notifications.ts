@@ -56,7 +56,7 @@ export function statusLabel(item: Pick<NotificationItem, 'status' | 'hold_reason
     case 'queued':
       return 'Sending…'
     case 'summarized':
-      return 'Sent in a summary'
+      return item.hold_reason === 'daily_limit' ? 'Sent in the briefing' : 'Sent in a summary'
     case 'suppressed':
       return 'Not sent: switched off'
     case 'failed':

@@ -10,7 +10,7 @@ const panels = features.flatMap((feature) =>
   feature.settingsPanel ? [{ name: feature.name, Panel: feature.settingsPanel }] : [],
 )
 
-/** Shell settings: notifications, the features' panels (chat usage, Google), install help, log out. */
+/** Shell settings: notifications, the features' panels (chat usage, Google, briefing), install help, log out. */
 export default function Settings() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()

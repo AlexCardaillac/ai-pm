@@ -1,4 +1,5 @@
 import type { Task, TodayView } from '../../api/client.ts'
+import { TodayCards } from '../../shell/TodayCards.tsx'
 import { useToast } from '../../shell/useToast.ts'
 import { CachedBanner } from './CachedBanner.tsx'
 import { addDays, ownerToday } from './dates.ts'
@@ -82,6 +83,7 @@ export default function Today() {
     <div className="flex flex-col gap-6 py-6">
       <h1 className="text-2xl font-bold">Today</h1>
       <CachedBanner cachedAt={today.data?.cachedAt ?? null} />
+      <TodayCards />
       {today.isError && !today.data && (
         <p role="alert" className="text-sm text-red-600">
           Couldn't load today's tasks. {today.error.message}

@@ -28,6 +28,8 @@ export interface FeatureManifest {
   settingsPanel?: ComponentType
   /** Small markers a feature adds to task rows (for example "in calendar"). */
   taskBadges?: ComponentType<{ task: Task }>[]
+  /** Cards at the top of the Today screen (briefing: the morning briefing). */
+  todayCards?: ComponentType[]
   /** The floating button shown on every screen (tasks: quick add). At most one feature. */
   floatingAction?: ComponentType
 }

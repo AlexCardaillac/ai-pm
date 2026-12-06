@@ -9,12 +9,15 @@ import { onOutboxDrop, startOutbox } from '../lib/outbox.ts'
 import { meQueryKey, useAuth } from './auth.ts'
 import { useOnline } from './online.ts'
 import { onOpenUrl } from './push.ts'
+import { TodayCardsContext } from './todayCardsContext.ts'
 import { useToast } from './useToast.ts'
 
 const navItems = features
   .flatMap((feature) => feature.navItems)
   .concat([{ to: '/settings', label: 'Settings', icon: '⚙︎', order: 100 }])
   .sort((a, b) => a.order - b.order)
+
+const todayCards = features.flatMap((feature) => feature.todayCards ?? [])
 
 const FloatingAction = features.find((feature) => feature.floatingAction)?.floatingAction
 
@@ -68,7 +71,9 @@ export default function Layout() {
         </p>
       )}
       <main className="flex-1 px-4 pb-[calc(9rem+env(safe-area-inset-bottom))]">
-        <Outlet />
+        <TodayCardsContext value={todayCards}>
+          <Outlet />
+        </TodayCardsContext>
       </main>
       {FloatingAction && !hideFloatingAction && <FloatingAction />}
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/95">

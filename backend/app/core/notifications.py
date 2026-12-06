@@ -33,6 +33,7 @@ from sqlalchemy import (
     Text,
     func,
     select,
+    update,
 )
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -310,6 +311,38 @@ async def record_direct(
     session.add(notification)
     await session.flush()
     return notification
+
+
+async def queue_now(
+    session: AsyncSession, rule: str, candidate: Candidate, *, now: datetime
+) -> Notification:
+    """Send a push the owner asked for right now ("Send briefing now"): no dedupe, quiet
+    hours or daily limit, but announced like any other, so the push feature sends it."""
+    notification = await record_direct(session, rule, candidate, now=now)
+    await _release(session, notification)
+    return notification
+
+
+async def held_for_briefing(session: AsyncSession) -> list[Notification]:
+    """Info pushes the daily limit held back, oldest first. The morning briefing lists them."""
+    rows = await session.scalars(
+        select(Notification)
+        .where(Notification.status == "pending", Notification.hold_reason == "daily_limit")
+        .order_by(Notification.id)
+    )
+    return list(rows)
+
+
+async def mark_in_briefing(session: AsyncSession, ids: Collection[int]) -> None:
+    """These held pushes went out in the briefing (status summarized; the hold reason stays
+    `daily_limit`, so the history can say "Sent in the briefing")."""
+    if not ids:
+        return
+    await session.execute(
+        update(Notification)
+        .where(Notification.id.in_(ids), Notification.status == "pending")
+        .values(status="summarized")
+    )
 
 
 async def get_notification(session: AsyncSession, notification_id: int) -> Notification | None:
