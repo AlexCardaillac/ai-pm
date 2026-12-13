@@ -4,6 +4,8 @@
 set windows-shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]
 
 compose := "docker compose -f docker-compose.dev.yml"
+# The production stack built from this checkout, with throwaway secrets (.env.smoke).
+prod := "docker compose -f docker-compose.prod.yml -f docker-compose.build.yml --env-file .env.smoke -p ai-pm-smoke"
 
 default:
     @just --list
@@ -94,6 +96,32 @@ phone:
 # Stop serving to the tailnet (undoes `just phone`)
 phone-stop:
     tailscale serve reset
+
+# Run the production stack locally on http://localhost:8080 (images built here, throwaway .env.smoke)
+prod-up:
+    cd backend; uv run python ../scripts/prod_env.py --smoke --if-missing --out ../.env.smoke
+    {{prod}} up -d --build --wait
+
+# Browser smoke test against `just prod-up`: login, quick add, service worker, no CSP violations
+[working-directory: 'frontend']
+prod-smoke:
+    pnpm exec playwright install chromium
+    pnpm exec playwright test -c playwright.smoke.config.ts
+
+# Stop the local production stack and delete its database and .env.smoke
+prod-down:
+    {{prod}} down -v
+    cd backend; uv run python -c "import pathlib; pathlib.Path('../.env.smoke').unlink(missing_ok=True)"
+
+# Check that the production images build for linux/arm64 too, e.g. a Raspberry Pi (QEMU: slow)
+build-arm64:
+    docker buildx build --platform linux/arm64 --target prod -t ai-pm-api:arm64-check backend
+    docker buildx build --platform linux/arm64 -t ai-pm-web:arm64-check frontend
+
+# Write a production .env for the server with fresh secrets, e.g. `just prod-env .env.server`
+[working-directory: 'backend']
+prod-env FILE:
+    uv run python ../scripts/prod_env.py --out "{{join(invocation_directory_native(), FILE)}}"
 
 # Lint and type-check everything (run before every commit)
 lint: lint-backend lint-frontend

@@ -37,6 +37,9 @@ class Settings(BaseSettings):
     session_secret: SecretStr = SecretStr(DEV_SESSION_SECRET)
     # Origins allowed to send state-changing requests (CSRF defence), comma-separated.
     app_origins: str = "http://localhost:5173,http://localhost:4173,http://localhost:8000"
+    # Proxies whose X-Forwarded-For / -Proto headers are believed (IPs or CIDR networks,
+    # comma-separated). Empty: the connecting address is the client. Production: Caddy.
+    trusted_proxies: str = ""
 
     # Agent (M3). The owner's name goes into the system prompt.
     owner_name: str = "the owner"
@@ -77,6 +80,15 @@ class Settings(BaseSettings):
         return frozenset(origin.rstrip("/") for origin in _csv(self.app_origins))
 
     @property
+    def trusted_proxy_list(self) -> list[str]:
+        return _csv(self.trusted_proxies)
+
+    @property
+    def json_logs(self) -> bool:
+        # One JSON object per line in production (docker compose logs); plain text elsewhere.
+        return self.app_env == "prod"
+
+    @property
     def secure_cookies(self) -> bool:
         # Secure cookies need HTTPS; dev and tests run over plain http.
         return self.app_env == "prod"
@@ -111,13 +123,35 @@ class Settings(BaseSettings):
     def _blank_is_none(cls, value: object) -> object:
         return None if value == "" else value
 
+    def missing_in_production(self) -> list[str]:
+        """The variables production needs that are unset or still at their dev default.
+        A feature's secrets are needed only when the feature is enabled."""
+        features = set(self.feature_names)
+        required: dict[str, bool] = {
+            "SESSION_SECRET": self.session_secret.get_secret_value() != DEV_SESSION_SECRET,
+            "MCP_TOKEN": self.mcp_token.get_secret_value() != DEV_MCP_TOKEN,
+            "APP_PASSWORD_HASH": self.app_password_hash is not None,
+        }
+        if "chat" in features:
+            required["GEMINI_API_KEY"] = self.gemini_api_key is not None
+        if "push" in features:
+            required["VAPID_PUBLIC_KEY"] = self.vapid_public_key is not None
+            required["VAPID_PRIVATE_KEY"] = self.vapid_private_key is not None
+            required["VAPID_SUBJECT"] = self.vapid_subject is not None
+        if "google" in features:
+            required["GOOGLE_CLIENT_ID"] = self.google_client_id is not None
+            required["GOOGLE_CLIENT_SECRET"] = self.google_client_secret is not None
+            required["TOKEN_ENCRYPTION_KEY"] = self.token_encryption_key is not None
+        return [name for name, present in required.items() if not present]
+
     @model_validator(mode="after")
     def _check_prod_secrets(self) -> Self:
         if self.app_env == "prod":
-            if self.session_secret.get_secret_value() == DEV_SESSION_SECRET:
-                raise ValueError("SESSION_SECRET must be set in production (just gen-secret)")
-            if self.mcp_token.get_secret_value() == DEV_MCP_TOKEN:
-                raise ValueError("MCP_TOKEN must be set in production (just gen-mcp-token)")
+            if missing := self.missing_in_production():
+                raise ValueError(
+                    "Production needs these variables in .env (see .env.example): "
+                    + ", ".join(missing)
+                )
             if self.agent_fake_model:
                 raise ValueError("AGENT_FAKE_MODEL is for tests only and can't run in production")
         return self

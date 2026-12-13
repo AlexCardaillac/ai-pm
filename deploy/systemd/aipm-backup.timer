@@ -1,0 +1,12 @@
+# Runs aipm-backup.service every night at 03:30 (the server's timezone), or at the next boot
+# if the server was off then.
+[Unit]
+Description=Nightly AI PM database backup
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

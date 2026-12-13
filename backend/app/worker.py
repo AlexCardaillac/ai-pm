@@ -21,6 +21,7 @@ from app.config import get_settings
 from app.core.clock import now_utc
 from app.core.events import Subscription, dispatch
 from app.core.features import Feature, all_rules, load_features
+from app.core.logs import configure_logging
 from app.core.notifications import Rule, flush_held, rule_subscriptions, run_rule
 from app.db import get_sessionmaker, run_async
 
@@ -89,8 +90,8 @@ def build_scheduler(
 
 
 async def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     settings = get_settings()
+    configure_logging(json_lines=settings.json_logs)
     features = load_features(settings.feature_names)
     scheduler = build_scheduler(features, get_sessionmaker(), ZoneInfo(settings.timezone))
     scheduler.start()

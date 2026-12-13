@@ -1,0 +1,12 @@
+# Nightly backup of the AI PM database (scripts/backup.sh). Started by aipm-backup.timer.
+# Install: docs/RUNBOOK.md, "Backups".
+[Unit]
+Description=AI PM database backup
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+# Optional overrides (BACKUP_DIR, USB_DIR, KEEP_DAILY, ...).
+EnvironmentFile=-/opt/ai-pm/backup.env
+ExecStart=/bin/bash /opt/ai-pm/scripts/backup.sh

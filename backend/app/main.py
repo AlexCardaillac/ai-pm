@@ -7,6 +7,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, FastAPI
 from pydantic import BaseModel
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from app import __version__
 from app.auth import install_auth, require_auth
@@ -15,6 +16,7 @@ from app.config import Settings, get_settings
 from app.core.agent import AgentRuntime
 from app.core.errors import install_error_handlers
 from app.core.features import load_features
+from app.core.logs import RequestIdMiddleware
 from app.core.mcp import mount_mcp_servers, run_lifespans
 from app.core.notifications_api import router as notifications_router
 
@@ -44,6 +46,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.agent = AgentRuntime(features, settings)
     install_error_handlers(app)
     install_auth(app, settings)
+    # Added last, so they run first: the client address, then the request id and access log.
+    app.add_middleware(RequestIdMiddleware)
+    if settings.trusted_proxy_list:
+        app.add_middleware(ProxyHeadersMiddleware, trusted_hosts=settings.trusted_proxy_list)
 
     public = APIRouter(prefix="/api")
 

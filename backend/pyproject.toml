@@ -53,6 +53,8 @@ include = ["app", "alembic", "tests", "../scripts", "../evals"]
 exclude = ["**/__pycache__", ".venv"]
 venvPath = "."
 venv = ".venv"
+# Scripts import their neighbours (prod_env.py uses gen_vapid.py).
+extraPaths = ["../scripts"]
 typeCheckingMode = "standard"
 # CLAUDE.md: strict for core/ and every feature service.
 strict = ["app/core", "app/features/*/service.py"]
