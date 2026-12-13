@@ -4,6 +4,8 @@ x-api-build: &api-build
   build:
     context: ./backend
     target: prod
+    args:
+      APP_VERSION: ${AIPM_TAG:-local}
 
 services:
   migrate: *api-build
@@ -12,3 +14,5 @@ services:
   web:
     build:
       context: ./frontend
+      args:
+        APP_VERSION: ${AIPM_TAG:-local}

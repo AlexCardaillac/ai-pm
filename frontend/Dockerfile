@@ -8,6 +8,8 @@ WORKDIR /app
 COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY . .
+# The release tag (v1.2.3), set by CI; Settings shows it.
+ARG APP_VERSION=
 # Type-checking runs in CI (it also reads backend test cases, outside this build context).
 RUN pnpm exec vite build
 

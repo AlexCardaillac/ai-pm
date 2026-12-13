@@ -6,9 +6,11 @@ import react from '@vitejs/plugin-react'
 import { type ProxyOptions, defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
-const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf-8')) as {
-  version: string
-}
+const packageVersion = (
+  JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf-8')) as { version: string }
+).version
+// Release images are built with APP_VERSION set to the git tag (v1.2.3); Settings shows it.
+const version = process.env.APP_VERSION?.trim().replace(/^v/, '') || packageVersion
 
 // In docker-compose.dev.yml the API is reachable as http://api:8000.
 const apiTarget = process.env.VITE_API_PROXY ?? 'http://127.0.0.1:8000'
