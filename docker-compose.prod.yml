@@ -1,0 +1,99 @@
+# Production stack for the home server, Ubuntu Server (docs/RUNBOOK.md).
+#   web      Caddy: the PWA and /api on 127.0.0.1:8080 only; Tailscale Serve adds HTTPS
+#   api      FastAPI (python -m app.serve), JSON logs
+#   worker   notification rules, push sending, the morning briefing
+#   migrate  one-off migrations; api and worker wait for it
+#   db       Postgres, on the internal network only (no published port, no internet)
+#
+# Images come from GHCR; AIPM_TAG picks the release. `just prod-up` builds them locally
+# instead, with docker-compose.build.yml.
+name: ai-pm
+
+x-logging: &logging
+  # Docker's "local" driver rotates and compresses (5 x 20 MB per container).
+  driver: local
+
+x-backend: &backend
+  image: ${AIPM_REGISTRY:-ghcr.io/alexcardaillac}/ai-pm-api:${AIPM_TAG:-latest}
+  restart: unless-stopped
+  logging: *logging
+  env_file:
+    - path: ${AIPM_ENV_FILE:-.env}
+  environment:
+    APP_ENV: prod
+    DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:?set in .env}:${POSTGRES_PASSWORD:?set in .env}@db:5432/${POSTGRES_DB:?set in .env}
+    # Caddy's address on the Docker network. The api has no published port, so nothing else
+    # on a private address can reach it.
+    TRUSTED_PROXIES: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+  networks:
+    - default
+    - internal
+
+services:
+  db:
+    image: postgres:19-trixie
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - db-data:/var/lib/postgresql
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  migrate:
+    <<: *backend
+    restart: "no"
+    # Alembic for the app's tables, then LangGraph's own setup for its checkpoint tables.
+    command: ["sh", "-c", "alembic upgrade head && python -m app.core.checkpoints"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *backend
+    stop_grace_period: 15s
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+
+  worker:
+    <<: *backend
+    command: ["python", "-m", "app.worker"]
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    image: ${AIPM_REGISTRY:-ghcr.io/alexcardaillac}/ai-pm-web:${AIPM_TAG:-latest}
+    restart: unless-stopped
+    logging: *logging
+    ports:
+      - "127.0.0.1:${AIPM_HTTP_PORT:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+
+networks:
+  default: {}
+  internal:
+    internal: true
+
+volumes:
+  db-data:
