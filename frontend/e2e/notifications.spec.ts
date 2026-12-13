@@ -13,15 +13,25 @@ async function setQuietHours(page: Page, start: string, end: string): Promise<vo
   await expect(page.getByRole('button', { name: 'Save quiet hours' })).toHaveCount(0)
 }
 
+/** Flip a rule switch and wait for the save. The switch flips at once, before the PATCH
+ * returns, so a reload or navigation straight after it can cancel the save. */
+async function setRule(page: Page, label: string, enabled: boolean): Promise<void> {
+  const saved = page.waitForResponse(
+    (response) => response.url().endsWith('/api/settings') && response.request().method() === 'PATCH',
+  )
+  const control = page.getByRole('switch', { name: label })
+  await (enabled ? control.check() : control.uncheck())
+  expect((await saved).ok()).toBe(true)
+}
+
 test('quiet hours and rule switches are saved', async ({ page }) => {
   await page.goto('/settings')
   await expect(page.getByText('Times are in Australia/Sydney')).toBeVisible()
-  const reminders = page.getByRole('switch', { name: 'Task reminders' })
-  await expect(reminders).toBeChecked()
-  await reminders.uncheck()
+  await expect(page.getByRole('switch', { name: 'Task reminders' })).toBeChecked()
+  await setRule(page, 'Task reminders', false)
   await page.reload()
   await expect(page.getByRole('switch', { name: 'Task reminders' })).not.toBeChecked()
-  await page.getByRole('switch', { name: 'Task reminders' }).check()
+  await setRule(page, 'Task reminders', true)
 
   await setQuietHours(page, '22:00', '06:30')
   await expect(page.getByText('Quiet from 22:00 to 06:30.')).toBeVisible()
