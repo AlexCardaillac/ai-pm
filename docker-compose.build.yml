@@ -1,0 +1,18 @@
+# Build the production images from this checkout instead of pulling them (`just prod-up`).
+# Use with docker-compose.prod.yml. The server never builds: CI publishes the images.
+x-api-build: &api-build
+  build:
+    context: ./backend
+    target: prod
+    args:
+      APP_VERSION: ${AIPM_TAG:-local}
+
+services:
+  migrate: *api-build
+  api: *api-build
+  worker: *api-build
+  web:
+    build:
+      context: ./frontend
+      args:
+        APP_VERSION: ${AIPM_TAG:-local}

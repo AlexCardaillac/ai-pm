@@ -1,0 +1,11 @@
+# Checks for a new release tag every 5 minutes (aipm-deploy.service).
+[Unit]
+Description=Check for a new AI PM release
+
+[Timer]
+OnBootSec=2min
+OnCalendar=*:0/5
+RandomizedDelaySec=30s
+
+[Install]
+WantedBy=timers.target

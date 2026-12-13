@@ -1,0 +1,6 @@
+# Files that run on the production server (Linux) keep LF line endings on every checkout.
+*.sh text eol=lf
+Caddyfile text eol=lf
+deploy/** text eol=lf
+docker-compose*.yml text eol=lf
+Dockerfile* text eol=lf

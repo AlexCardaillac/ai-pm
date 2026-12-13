@@ -1,0 +1,14 @@
+# Deploys a new release tag (scripts/deploy.sh). Started by aipm-deploy.timer.
+# Install with your user name on the User= line: docs/RUNBOOK.md, "Releases and deploys".
+[Unit]
+Description=AI PM deploy of a new release
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# The owner of /opt/ai-pm, in the docker group: git and the pre-deploy dumps stay theirs.
+User=CHANGE_ME
+ExecStart=/bin/bash /opt/ai-pm/scripts/deploy.sh
+TimeoutStartSec=30min
