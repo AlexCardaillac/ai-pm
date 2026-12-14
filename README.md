@@ -13,7 +13,9 @@ quick add. It grew out of a command-line tutorial project.
 ## Features
 
 Each feature is a package under `backend/app/features/<name>` and `frontend/src/features/<name>`,
-switched on with `FEATURES` in `.env`. The shell and `core/` never import a feature directly.
+switched on with `FEATURES` in `.env`: the server loads only those, and the app asks it
+(`GET /api/features`) and shows only their screens. The shell and `core/` never import a feature
+directly.
 
 ### Tasks (`tasks`)
 

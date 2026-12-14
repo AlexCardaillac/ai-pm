@@ -12,7 +12,8 @@ import { OPEN_URL_MESSAGE, type OpenUrlMessage, parsePushPayload, pickWindow, sa
 declare const self: ServiceWorkerGlobalScope & { __WB_MANIFEST: (PrecacheEntry | string)[] }
 
 export const API_CACHE = 'api'
-const CACHED_API_PATHS = new Set(['/api/views/today', '/api/tasks', '/api/projects'])
+// /api/features too, so the app offline still shows only the server's features.
+const CACHED_API_PATHS = new Set(['/api/views/today', '/api/tasks', '/api/projects', '/api/features'])
 
 precacheAndRoute(self.__WB_MANIFEST)
 cleanupOutdatedCaches()

@@ -239,6 +239,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Enabled Features
+         * @description The features this server runs.
+         */
+        get: operations["enabled_features_api_features_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/google/connect": {
         parameters: {
             query?: never;
@@ -788,6 +808,14 @@ export interface components {
              * @enum {string}
              */
             event: "error";
+        };
+        /** FeaturesOut */
+        FeaturesOut: {
+            /**
+             * Enabled
+             * @description Enabled feature names, in FEATURES order
+             */
+            enabled: string[];
         };
         /** GoogleStatus */
         GoogleStatus: {
@@ -1753,6 +1781,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UsageOut"];
+                };
+            };
+        };
+    };
+    enabled_features_api_features_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeaturesOut"];
                 };
             };
         };
