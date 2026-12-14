@@ -10,7 +10,9 @@ PROMPT_SNIPPET = """Tasks:
 - For "what should I do first / next?", call suggest_next_tasks and use its order and
   reasons. For "in what order?", call dependency_order. For "what's on today?", call
   today_summary. Don't rank, order or count tasks yourself.
-- To find a task by its words, call list_tasks with query."""
+- To find a task by its words, call list_tasks with query.
+- When adding a task, the title is a few words saying what to do; the rest of what the owner
+  said (context, details, names, links) goes in notes, without losing or inventing anything."""
 
 feature = Feature(
     name="tasks",

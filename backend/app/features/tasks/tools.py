@@ -28,6 +28,21 @@ mcp = FastMCP(
 
 READ_ONLY = {"readOnlyHint": True}
 IsoDate = Annotated[date, Field(description="ISO date, YYYY-MM-DD")]
+Title = Annotated[
+    str,
+    Field(
+        description="What to do, in a few words (at most about 8), starting with a verb, "
+        'e.g. "Book the dentist". No dates, reasons or details: those go in notes.'
+    ),
+]
+Notes = Annotated[
+    str,
+    Field(
+        description="Everything else the owner said about the task: context, reasons, "
+        "details, names, numbers, links. Keep their facts and wording; add nothing. Empty "
+        "when the title says it all."
+    ),
+]
 
 
 def today() -> date:
@@ -77,13 +92,14 @@ async def _session() -> AsyncIterator[AsyncSession]:
 
 @mcp.tool
 async def add_task(
-    title: str,
+    title: Title,
     project: str | None = None,
     priority: Priority = "medium",
     due_date: IsoDate | None = None,
-    notes: str = "",
+    notes: Notes = "",
 ) -> ToolTask:
-    """Create a task. The project is created if it doesn't exist."""
+    """Create a task. The project is created if it doesn't exist. Split the owner's words:
+    a short title saying what to do, and the details in notes."""
     async with _session() as session:
         data = TaskCreate(
             title=title, project=project, priority=priority, due_date=due_date, notes=notes
@@ -114,8 +130,16 @@ async def update_task(
     status: Status | None = None,
     priority: Priority | None = None,
     due_date: IsoDate | None = None,
-    notes: str | None = None,
-    title: str | None = None,
+    notes: Annotated[
+        str | None,
+        Field(
+            description="Replaces the whole notes text: to add to it, send the current notes "
+            "with the new details appended."
+        ),
+    ] = None,
+    title: Annotated[
+        str | None, Field(description="What to do, in a few words. Details go in notes.")
+    ] = None,
     project: str | None = None,
 ) -> ToolTask:
     """Change fields of an existing task, e.g. mark it done. Fields left out stay as they are."""

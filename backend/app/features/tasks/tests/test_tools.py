@@ -113,3 +113,38 @@ async def test_delete_and_its_approval_description(call: Any) -> None:
     deleted = await call("delete_task", task_id=added["id"])
     assert deleted["title"] == "Make figures"
     assert await call("list_tasks") == []
+
+
+async def test_the_model_is_told_how_to_split_title_and_notes() -> None:
+    async with Client(mcp) as client:
+        listed = {tool.name: tool for tool in await client.list_tools()}
+    add = listed["add_task"]
+    assert "details in notes" in (add.description or "")
+    fields = add.input_schema["properties"]
+    assert "in a few words" in fields["title"]["description"]
+    assert "context" in fields["notes"]["description"]
+    assert "Empty when the title says it all" in fields["notes"]["description"]
+    update = listed["update_task"].input_schema["properties"]
+    assert "Replaces the whole notes text" in update["notes"]["description"]
+    assert "Details go in notes" in update["title"]["description"]
+
+
+def test_the_prompt_snippet_asks_for_short_titles() -> None:
+    from app.features.tasks import PROMPT_SNIPPET
+
+    assert "the title is a few words" in PROMPT_SNIPPET
+    assert "goes in notes" in PROMPT_SNIPPET
+
+
+async def test_notes_still_default_to_empty_and_are_stored(call: Any) -> None:
+    bare = await call("add_task", title="Buy printer ink")
+    assert bare["notes"] == ""
+    detailed = await call(
+        "add_task", title="Book the dentist", notes="Molar hurts since Sunday. Dr Lee, 9am slots."
+    )
+    assert detailed["notes"] == "Molar hurts since Sunday. Dr Lee, 9am slots."
+    updated = await call(
+        "update_task", task_id=detailed["id"], notes=detailed["notes"] + " Bring the X-rays."
+    )
+    assert updated["notes"].endswith("Bring the X-rays.")
+    assert updated["title"] == "Book the dentist"

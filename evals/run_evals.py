@@ -181,6 +181,17 @@ def check_task(check: Json, tasks: list[Json], today: date) -> list[str]:
         start, end = (offset(value, today) for value in check["due_between"])
         if due is None or start is None or end is None or not start <= due <= end:
             failures.append(f'"{task["title"]}" is due {due}, expected {start} to {end}')
+    words = len(task["title"].split())
+    if "title_max_words" in check and words > int(check["title_max_words"]):
+        failures.append(
+            f'"{task["title"]}" has {words} words, expected at most {check["title_max_words"]}'
+        )
+    notes = str(task["notes"])
+    if check.get("notes_empty") and notes.strip():
+        failures.append(f'"{task["title"]}" has notes {notes!r}, expected none')
+    for needed in check.get("notes_mentions") or []:
+        if str(needed).lower() not in notes.lower():
+            failures.append(f'"{task["title"]}" notes {notes!r} don\'t mention "{needed}"')
     titles = {other["id"]: other["title"].lower() for other in tasks}
     waits_on = [titles.get(i, "") for i in task["depends_on"]]
     for needed in check.get("depends_on") or []:

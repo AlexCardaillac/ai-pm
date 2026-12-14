@@ -20,7 +20,8 @@
 #     tasks:          checks on single tasks. `title` is a case-insensitive substring that must
 #                     match exactly one task (`absent: true`: no task). Then any of status,
 #                     priority, project, due (+N or null), due_between [+a, +b],
-#                     depends_on [title substrings]
+#                     depends_on [title substrings], title_max_words N, notes_mentions
+#                     [substrings the notes must contain], notes_empty (true: no notes)
 #     reply_mentions: the final reply contains each of these (case-insensitive)
 #     reply_matches:  the final reply matches this regex (case-insensitive)
 #     reply_order:    these appear in the final reply in this order (first mentions)
@@ -119,6 +120,44 @@ cases:
       count: 1
       tasks:
         - {title: passport, priority: high, due: +10}
+
+  - id: add-title-and-notes
+    tags: [routine]
+    turns:
+      - say: >-
+          Add a task to get the car serviced, due {+7}. It's before the road trip on {+12}.
+          The garage is Mike's Autos on Smith St, ask them to check the brake pads too,
+          they quoted about $250.
+    expect:
+      tools: [add_task]
+      count: 1
+      tasks:
+        - title: car
+          due: +7
+          title_max_words: 8
+          notes_mentions: [Mike's Autos, brake, $250]
+
+  - id: add-dictated-with-context
+    tags: [routine]
+    turns:
+      - say: >-
+          Remind me to email Sarah the Q3 budget numbers, she needs them for the board
+          meeting, and include the marketing breakdown this time
+    expect:
+      tools: [add_task]
+      count: 1
+      tasks:
+        - {title: sarah, title_max_words: 8, notes_mentions: [board, marketing]}
+
+  - id: add-short-no-notes
+    tags: [routine]
+    turns:
+      - say: Add a task to buy printer ink.
+    expect:
+      tools: [add_task]
+      count: 1
+      tasks:
+        - {title: printer ink, title_max_words: 5, notes_empty: true}
 
   - id: add-due-tomorrow
     tags: [routine]
