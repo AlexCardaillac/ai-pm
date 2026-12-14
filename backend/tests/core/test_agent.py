@@ -6,7 +6,13 @@ import pytest
 from fastmcp import FastMCP
 
 from app.config import get_settings
-from app.core.agent import AgentRuntime, AgentSetupError, discover_tools, render_system_prompt
+from app.core.agent import (
+    SYSTEM_PROMPT,
+    AgentRuntime,
+    AgentSetupError,
+    discover_tools,
+    render_system_prompt,
+)
 from app.core.features import Feature
 
 
@@ -52,6 +58,12 @@ def test_the_system_prompt_gets_the_date_name_timezone_and_snippets() -> None:
     assert prompt == (
         "Hi Alex. Today is Friday 2026-12-04. Timezone: Australia/Sydney.\n\nTasks: use the tools."
     )
+
+
+def test_the_system_prompt_says_a_rejected_action_did_not_happen() -> None:
+    template = SYSTEM_PROMPT.read_text(encoding="utf-8")
+    assert "A rejected action did not happen" in template
+    assert "Never describe a rejected action as done" in template
 
 
 async def test_approval_descriptions_fall_back_to_the_call() -> None:

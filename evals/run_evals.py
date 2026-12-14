@@ -273,6 +273,8 @@ def grade(
             failures.append(f'the reply doesn\'t mention "{needed}"')
     if (pattern := expect.get("reply_matches")) and not re.search(pattern, reply, re.IGNORECASE):
         failures.append(f"the reply doesn't match /{pattern}/")
+    if (pattern := expect.get("reply_excludes")) and (found := re.search(pattern, reply, re.I)):
+        failures.append(f'the reply says "{found.group(0)}" (matches /{pattern}/)')
     if order := expect.get("reply_order"):
         positions = [reply.find(str(word).lower()) for word in order]
         if -1 in positions or positions != sorted(positions):
