@@ -14,7 +14,8 @@
 #    restore the dump from step 1. A push tells the owner how it went.
 #
 # The timer handles each tag once: a release that failed isn't retried every 5 minutes, and
-# after a manual rollback the timer waits for a newer tag. Run it as the user who owns
+# after a manual rollback the timer waits for a newer tag. A deploy that stopped before the
+# checkout (dump or checkout failed: nothing changed) is retried. Run it as the user who owns
 # /opt/ai-pm (the systemd unit does), not root.
 #
 # Settings (environment):
@@ -79,14 +80,23 @@ notify() { # notify <key> <title> <body>: a push through the app (best effort)
 		log "could not send the push ($2)"
 }
 
-dump_database() {
-	mkdir -p "$DEPLOY_BACKUP_DIR"
+dump_database() { # fails without changing anything; the caller reports it
+	if ! mkdir -p "$DEPLOY_BACKUP_DIR" || [ ! -w "$DEPLOY_BACKUP_DIR" ]; then
+		log "can't write pre-deploy dumps to $DEPLOY_BACKUP_DIR as $(id -un): check its" \
+			"owner and that every parent directory can be entered (namei -l $DEPLOY_BACKUP_DIR)"
+		return 1
+	fi
 	if [ -z "$(docker compose ps -q db 2>/dev/null)" ]; then
 		log "database not running: no pre-deploy dump (first install?)"
 		return 0
 	fi
 	local target="$DEPLOY_BACKUP_DIR/pre-deploy_${1}_$(date +%Y-%m-%d_%H%M%S).dump"
-	docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom' >"$target.partial"
+	docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom' \
+		>"$target.partial" || {
+		rm -f "$target.partial"
+		log "pre-deploy dump failed"
+		return 1
+	}
 	mv "$target.partial" "$target"
 	find "$DEPLOY_BACKUP_DIR" -maxdepth 1 -name 'pre-deploy_*.dump' | sort -r |
 		tail -n +"$((KEEP_PRE_DEPLOY + 1))" | xargs -r rm -f --
@@ -166,21 +176,28 @@ main() {
 		[ -z "$handled" ] && [[ $current == v* ]] && handled=$current
 		[ -z "$handled" ] || newer "$target" "$handled" || return 0
 	fi
-	if [ -z "$handled" ] || newer "$target" "$handled"; then
-		echo "$target" >"$DEPLOY_STATE_DIR/handled"
-	fi
-
 	log "deploying $target (running: ${current:-none})"
 	local commit schema_before
 	commit=$(git rev-parse HEAD)
 	schema_before=$(schema)
 	DUMP=""
-	dump_database "$target"
+	# Until the checkout, nothing has changed: a failure here is retried by the next timer
+	# run (the push is sent once, by its key).
+	if ! dump_database "$target"; then
+		log "$target not deployed: nothing changed"
+		notify "deploy:$target:dump" "Deploy of $target didn't start" \
+			"The pre-deploy dump failed on the server. See journalctl -u aipm-deploy."
+		return 1
+	fi
 	if ! git -c advice.detachedHead=false checkout --quiet --detach "$target"; then
 		log "git checkout $target failed (local changes in $AIPM_DIR?); nothing changed"
 		notify "deploy:$target:checkout" "Deploy of $target didn't start" \
 			"git checkout failed on the server. See journalctl -u aipm-deploy."
 		return 1
+	fi
+	# From here on the tag counts as handled: a failed release isn't retried.
+	if [ -z "$handled" ] || newer "$target" "$handled"; then
+		echo "$target" >"$DEPLOY_STATE_DIR/handled"
 	fi
 	set_tag "$target"
 	if start_release "$target"; then
