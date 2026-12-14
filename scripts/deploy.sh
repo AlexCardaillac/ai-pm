@@ -5,6 +5,7 @@
 #                                    (deploy/systemd/aipm-deploy.timer, every 5 minutes)
 #   bash scripts/deploy.sh v1.2.3    that tag, older ones too: the manual rollback
 #
+# 0. Pull the tag's images. Not there yet (CI still publishing them): stop, try again next run.
 # 1. Dump the database to $DEPLOY_BACKUP_DIR (the newest $KEEP_PRE_DEPLOY are kept).
 # 2. Check out the tag (the release's compose file and scripts), set AIPM_TAG in .env, pull
 #    the images and start them. migrate runs before api and worker; a failed migration
@@ -15,7 +16,7 @@
 #
 # The timer handles each tag once: a release that failed isn't retried every 5 minutes, and
 # after a manual rollback the timer waits for a newer tag. A deploy that stopped before the
-# checkout (dump or checkout failed: nothing changed) is retried. Run it as the user who owns
+# checkout (images not published yet, dump or checkout failed: nothing changed) is retried. Run it as the user who owns
 # /opt/ai-pm (the systemd unit does), not root.
 #
 # Settings (environment):
@@ -175,6 +176,14 @@ main() {
 		# Each tag once: not again after it failed, and not after a manual rollback.
 		[ -z "$handled" ] && [[ $current == v* ]] && handled=$current
 		[ -z "$handled" ] || newer "$target" "$handled" || return 0
+	fi
+	# The tag reaches GitHub minutes before CI has published its images. Pull them before
+	# changing anything: until they can be pulled, the timer just tries again next run.
+	if [ "${DEPLOY_SKIP_PULL:-0}" != 1 ] && ! AIPM_TAG=$target docker compose pull --quiet; then
+		log "can't pull the images of $target yet (still being published?); nothing changed"
+		[ -z "$requested" ] || return 1 # by hand: a failure
+		log "the next run tries again"
+		return 0
 	fi
 	log "deploying $target (running: ${current:-none})"
 	local commit schema_before
