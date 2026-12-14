@@ -4,7 +4,7 @@ import { timeLabel } from './dates.ts'
 export function CachedBanner({ cachedAt }: { cachedAt: string | null }) {
   if (!cachedAt) return null
   return (
-    <p role="status" className="rounded-lg bg-zinc-100 px-3 py-2 text-sm text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
+    <p role="status" className="rounded-2xl bg-surface-2 px-4 py-2 text-sm text-muted">
       Last updated {timeLabel(cachedAt)}
     </p>
   )

@@ -19,7 +19,8 @@ const proxy: Record<string, ProxyOptions> = { '/api': { target: apiTarget } }
 // `just phone` serves the build through Tailscale Serve at https://<pc>.<tailnet>.ts.net.
 const allowedHosts = ['.ts.net']
 
-const BRAND = '#0284c7'
+// The light canvas colour (src/index.css), so the status bar blends into the app.
+const CANVAS = '#fdf6f5'
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -43,8 +44,8 @@ export default defineConfig({
         scope: '/',
         display: 'standalone',
         orientation: 'portrait',
-        background_color: '#fafafa',
-        theme_color: BRAND,
+        background_color: CANVAS,
+        theme_color: CANVAS,
         // Generated from public/icon.svg by `pnpm icons` (pwa-assets.config.ts).
         icons: [
           { src: '/pwa-64x64.png', sizes: '64x64', type: 'image/png' },

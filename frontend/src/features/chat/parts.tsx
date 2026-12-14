@@ -1,6 +1,7 @@
 // Small pieces shared by the chat screens: message bubbles, tool chips and the approval card.
 import { type ReactNode, useState } from 'react'
 
+import { button, field } from '../../ui/styles.ts'
 import { toolLabel } from './run.ts'
 import type { ApprovalAction, Decision } from './types.ts'
 
@@ -22,7 +23,7 @@ export function RichText({ text }: { text: string }) {
 
 export function UserBubble({ children }: { children: ReactNode }) {
   return (
-    <li className="ml-10 self-end rounded-2xl rounded-br-sm bg-sky-600 px-4 py-2 whitespace-pre-wrap text-white">
+    <li className="ml-12 self-end rounded-3xl rounded-br-md bg-ink px-4 py-2.5 whitespace-pre-wrap text-canvas">
       {children}
     </li>
   )
@@ -32,7 +33,7 @@ export function AssistantBubble({ children }: { children: ReactNode }) {
   return (
     <li
       data-role="assistant"
-      className="mr-6 flex flex-col gap-2 self-start rounded-2xl rounded-bl-sm bg-white px-4 py-2 shadow-sm dark:bg-zinc-800"
+      className="mr-8 flex flex-col gap-2 self-start rounded-3xl rounded-bl-md bg-surface px-4 py-3 shadow-card"
     >
       {children}
     </li>
@@ -59,10 +60,8 @@ export function ToolChips({ tools }: { tools: ChipTool[] }) {
             data-tool={tool.name}
             data-state={state}
             title={tool.summary ?? undefined}
-            className={`rounded-full px-2 py-0.5 text-xs ${
-              state === 'failed'
-                ? 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300'
-                : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-700 dark:text-zinc-300'
+            className={`rounded-full px-2.5 py-1 text-xs ${
+              state === 'failed' ? 'bg-danger-soft text-danger' : state === 'ok' ? 'bg-surface-2 text-muted' : 'bg-accent-soft text-ink'
             }`}
           >
             {toolLabel(tool.name)} {mark}
@@ -100,13 +99,13 @@ export function ApprovalCard({
   return (
     <section
       aria-label="Approval needed"
-      className="flex flex-col gap-3 rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 dark:border-amber-700 dark:bg-amber-950"
+      className="flex flex-col gap-3 rounded-3xl bg-accent-soft p-5"
     >
       {heading}
       <p className="text-sm font-semibold">The assistant wants to:</p>
-      <ul className="flex flex-col gap-1">
+      <ul className="flex flex-col gap-2">
         {actions.map((action, index) => (
-          <li key={index} className="font-medium">
+          <li key={index} className="rounded-2xl bg-surface px-4 py-3 font-medium">
             {action.description}
           </li>
         ))}
@@ -118,7 +117,7 @@ export function ApprovalCard({
             value={reason}
             onChange={(event) => setReason(event.target.value)}
             maxLength={500}
-            className="min-h-11 rounded-xl border border-zinc-300 bg-white px-3 dark:border-zinc-700 dark:bg-zinc-900"
+            className={field}
           />
         </label>
       )}
@@ -129,7 +128,7 @@ export function ApprovalCard({
               type="button"
               disabled={busy}
               onClick={() => setRejecting(false)}
-              className="min-h-12 rounded-xl border border-zinc-300 font-semibold dark:border-zinc-700"
+              className={button('secondary')}
             >
               Cancel
             </button>
@@ -137,7 +136,7 @@ export function ApprovalCard({
               type="button"
               disabled={busy}
               onClick={() => decide('reject')}
-              className="min-h-12 rounded-xl bg-red-600 font-semibold text-white disabled:opacity-40"
+              className={`${button('primary')} bg-danger text-on-accent`}
             >
               Reject
             </button>
@@ -148,7 +147,7 @@ export function ApprovalCard({
               type="button"
               disabled={busy}
               onClick={() => setRejecting(true)}
-              className="min-h-12 rounded-xl border border-zinc-300 font-semibold disabled:opacity-40 dark:border-zinc-700"
+              className={button('secondary')}
             >
               Reject…
             </button>
@@ -156,7 +155,7 @@ export function ApprovalCard({
               type="button"
               disabled={busy}
               onClick={() => decide('approve')}
-              className="min-h-12 rounded-xl bg-sky-600 font-semibold text-white disabled:opacity-40"
+              className={button('primary')}
             >
               Approve
             </button>

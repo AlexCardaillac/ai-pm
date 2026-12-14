@@ -1,12 +1,105 @@
 @import 'tailwindcss';
+/* Display serif for screen titles and big prompts; bundled (CSP font-src 'self'), latin only. */
+@import '@fontsource/instrument-serif/latin-400.css';
 
+/*
+ * Design tokens. Colours from the warm "Chat Room" palette, one set per colour scheme; screens
+ * use the semantic names (bg-canvas, text-muted, bg-accent...) and never raw colours, so the
+ * dark theme needs no dark: classes. Text pairs are checked for 4.5:1 contrast.
+ */
 :root {
   color-scheme: light dark;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   -webkit-tap-highlight-color: transparent;
+
+  --canvas: #fdf6f5;
+  --surface: #ffffff;
+  --surface-2: #f6ece9;
+  --line: #eee1dd;
+  --ink: #1c1714;
+  --muted: #6e6258;
+  /* Text and fills with white text. The brighter coral is for the + button and decoration. */
+  --accent: #c23c1d;
+  --coral: #d84626;
+  --on-accent: #ffffff;
+  --accent-soft: #fbe6df;
+  --danger: #b11506;
+  --danger-soft: #fde7e3;
+  --success: #4e7434;
+  --success-soft: #e8efd9;
+  --shadow-color: 60 30 20;
+
+  /* Project tiles: background and initial. */
+  --tile-rose: #f6deda;
+  --tile-rose-ink: #8a3f37;
+  --tile-olive: #e8ead3;
+  --tile-olive-ink: #5c6122;
+  --tile-taupe: #ede5dd;
+  --tile-taupe-ink: #6a5848;
+  --tile-mauve: #efdfe8;
+  --tile-mauve-ink: #77506a;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #15110f;
+    --surface: #221c19;
+    --surface-2: #2b2420;
+    --line: #362d28;
+    --ink: #f5ece8;
+    --muted: #b0a397;
+    --accent: #f2714f;
+    --coral: #f2714f;
+    --on-accent: #1a0e09;
+    --accent-soft: #3b231b;
+    --danger: #ff8a7a;
+    --danger-soft: #3f1d18;
+    --success: #a9c77e;
+    --success-soft: #26301c;
+    --shadow-color: 0 0 0;
+
+    --tile-rose: #4a2b27;
+    --tile-rose-ink: #f2c9c2;
+    --tile-olive: #34361e;
+    --tile-olive-ink: #d8dca8;
+    --tile-taupe: #3a3029;
+    --tile-taupe-ink: #e3d6c9;
+    --tile-mauve: #3d2836;
+    --tile-mauve-ink: #ebc8dd;
+  }
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-coral: var(--coral);
+  --color-on-accent: var(--on-accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-tile-rose: var(--tile-rose);
+  --color-tile-rose-ink: var(--tile-rose-ink);
+  --color-tile-olive: var(--tile-olive);
+  --color-tile-olive-ink: var(--tile-olive-ink);
+  --color-tile-taupe: var(--tile-taupe);
+  --color-tile-taupe-ink: var(--tile-taupe-ink);
+  --color-tile-mauve: var(--tile-mauve);
+  --color-tile-mauve-ink: var(--tile-mauve-ink);
+
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Instrument Serif', ui-serif, Georgia, serif;
+
+  --shadow-card: 0 1px 2px rgb(var(--shadow-color) / 0.04), 0 6px 20px rgb(var(--shadow-color) / 0.06);
+  --shadow-float: 0 8px 28px rgb(var(--shadow-color) / 0.18);
 }
 
 body {
-  @apply bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100;
+  @apply bg-canvas font-sans text-ink;
   overscroll-behavior-y: none;
 }

@@ -11,11 +11,12 @@ import {
   usePushDevices,
   useThisDevice,
 } from './notifications.ts'
+import { button as buttonClass, field } from '../ui/styles.ts'
 import { PushSetupError, disablePush, enablePush, pushSupport } from './push.ts'
 import { useToast } from './useToast.ts'
 
-const button = 'min-h-12 rounded-xl border border-zinc-300 px-4 text-sm font-semibold disabled:opacity-50 dark:border-zinc-700'
-const primary = 'min-h-12 rounded-xl bg-sky-600 px-4 text-sm font-semibold text-white disabled:opacity-50'
+const button = buttonClass('secondary', { small: true })
+const primary = buttonClass('primary', { small: true })
 
 function message(error: unknown): string {
   if (error instanceof ApiError || error instanceof PushSetupError) return error.message
@@ -28,16 +29,16 @@ export function NotificationSettings() {
   const settings = useAppSettings()
   return (
     <section aria-labelledby="notifications-heading" className="flex flex-col gap-4 text-sm">
-      <h2 id="notifications-heading" className="font-semibold">
+      <h2 id="notifications-heading" className="font-display text-2xl font-normal">
         Notifications
       </h2>
       <PushControls />
-      {settings.isError && <p className="text-red-600">Couldn't load settings. {settings.error.message}</p>}
+      {settings.isError && <p className="text-danger">Couldn't load settings. {settings.error.message}</p>}
       {settings.data && (
         <>
           <QuietHoursForm settings={settings.data} />
           <RuleSwitches settings={settings.data} />
-          <p className="text-zinc-500">
+          <p className="text-muted">
             Times are in {settings.data.timezone} (set by TIMEZONE in .env).
           </p>
         </>
@@ -140,12 +141,12 @@ function PushControls() {
         )}
       </div>
       {deviceCount > 0 && (
-        <p className="text-zinc-500">
+        <p className="text-muted">
           {deviceCount} {deviceCount === 1 ? 'device receives' : 'devices receive'} pushes.
         </p>
       )}
       {error && (
-        <p role="alert" className="rounded-xl bg-red-50 p-3 text-red-800 dark:bg-red-950 dark:text-red-200">
+        <p role="alert" className="rounded-2xl bg-danger-soft p-3 text-danger">
           {error}
         </p>
       )}
@@ -176,8 +177,8 @@ function QuietHoursForm({ settings }: { settings: AppSettings }) {
   }
 
   return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="mb-1 font-semibold">Quiet hours</legend>
+    <fieldset className="flex flex-col gap-2 border-t border-line pt-4">
+      <legend className="float-left mb-1 font-semibold">Quiet hours</legend>
       <div className="flex items-center gap-2">
         <label className="flex items-center gap-2">
           From
@@ -186,7 +187,7 @@ function QuietHoursForm({ settings }: { settings: AppSettings }) {
             aria-label="Quiet hours start"
             value={start}
             onChange={(event) => setStart(event.target.value)}
-            className="min-h-11 rounded-lg border border-zinc-300 px-2 dark:border-zinc-700 dark:bg-zinc-900"
+            className={`${field} w-auto px-3`}
           />
         </label>
         <label className="flex items-center gap-2">
@@ -196,11 +197,11 @@ function QuietHoursForm({ settings }: { settings: AppSettings }) {
             aria-label="Quiet hours end"
             value={end}
             onChange={(event) => setEnd(event.target.value)}
-            className="min-h-11 rounded-lg border border-zinc-300 px-2 dark:border-zinc-700 dark:bg-zinc-900"
+            className={`${field} w-auto px-3`}
           />
         </label>
       </div>
-      <p className="text-zinc-500">
+      <p className="text-muted">
         Pushes wait until quiet hours end, then arrive as one summary. The same start and end
         turns quiet hours off.
       </p>
@@ -215,8 +216,8 @@ function QuietHoursForm({ settings }: { settings: AppSettings }) {
 
 function RuleSwitches({ settings }: { settings: AppSettings }) {
   return (
-    <fieldset className="flex flex-col gap-1">
-      <legend className="mb-1 font-semibold">Send me a push when</legend>
+    <fieldset className="flex flex-col gap-1 border-t border-line pt-4">
+      <legend className="float-left mb-1 font-semibold">Send me a push when</legend>
       {settings.rules.map((rule) => (
         // Keyed by the saved value, so the server's answer resets the local state.
         <RuleSwitch key={`${rule.name}:${rule.enabled}`} rule={rule} />
@@ -249,7 +250,7 @@ function RuleSwitch({ rule }: { rule: AppSettings['rules'][number] }) {
         role="switch"
         checked={checked}
         onChange={(event) => void toggle(event.target.checked)}
-        className="size-6 accent-sky-600"
+        className="relative h-7 w-12 shrink-0 cursor-pointer appearance-none rounded-full bg-surface-2 ring-1 ring-line transition before:absolute before:top-0.5 before:left-0.5 before:size-6 before:rounded-full before:bg-white before:shadow-card before:transition checked:bg-accent checked:before:translate-x-5 focus-visible:outline-2 focus-visible:outline-accent"
       />
     </label>
   )

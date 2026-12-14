@@ -2,6 +2,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
 
 import { api } from '../api/client.ts'
+import { PageHeader } from '../ui/PageHeader.tsx'
+import { button, card } from '../ui/styles.ts'
 import { NotificationHistory } from './NotificationHistory.tsx'
 import { NotificationSettings } from './NotificationSettings.tsx'
 import { useEnabledFeatures } from './enabledFeatures.ts'
@@ -23,28 +25,28 @@ export default function Settings() {
   }
 
   return (
-    <div className="flex flex-col gap-6 py-6">
-      <h1 className="text-2xl font-bold">Settings</h1>
-      <NotificationSettings />
+    <div className="flex flex-col gap-4 py-6">
+      <PageHeader title="Settings" />
+      <div className={`${card} p-5`}>
+        <NotificationSettings />
+      </div>
       {panels.map(({ name, Panel }) => (
-        <section key={name}>
+        <section key={name} className={`${card} p-5`}>
           <Panel />
         </section>
       ))}
-      <NotificationHistory />
-      <section className="flex flex-col gap-2 text-sm">
-        <h2 className="font-semibold">Install on your phone</h2>
+      <div className={`${card} p-5`}>
+        <NotificationHistory />
+      </div>
+      <section className={`${card} flex flex-col gap-2 p-5 text-sm`}>
+        <h2 className="font-display text-2xl font-normal">Install on your phone</h2>
         <p>iPhone: open in Safari, tap Share, then Add to Home Screen.</p>
         <p>Android: open in Chrome, tap ⋮, then Install app.</p>
       </section>
-      <button
-        type="button"
-        onClick={logOut}
-        className="min-h-12 rounded-xl border border-zinc-300 font-semibold dark:border-zinc-700"
-      >
+      <button type="button" onClick={logOut} className={button('secondary')}>
         Log out
       </button>
-      <p className="text-center text-xs text-zinc-500">AI PM {__APP_VERSION__}</p>
+      <p className="text-center text-xs text-muted">AI PM {__APP_VERSION__}</p>
     </div>
   )
 }

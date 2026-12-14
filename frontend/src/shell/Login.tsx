@@ -3,6 +3,7 @@ import { type FormEvent, useState } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router'
 
 import { ApiError, api, isNetworkError, unwrap } from '../api/client.ts'
+import { button, field } from '../ui/styles.ts'
 import { meQueryKey, useAuth } from './auth.ts'
 
 const MESSAGES: Record<string, string> = {
@@ -46,35 +47,41 @@ export default function Login() {
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-end gap-6 px-6 pb-[calc(3rem+env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)]">
-      <h1 className="text-3xl font-bold">AI PM</h1>
-      <form onSubmit={submit} className="flex flex-col gap-3">
-        <label htmlFor="password" className="text-sm font-medium">
-          Password
-        </label>
-        <input
-          id="password"
-          type="password"
-          autoComplete="current-password"
-          autoFocus
-          required
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          className="min-h-12 rounded-xl border border-zinc-300 bg-white px-4 text-base dark:border-zinc-700 dark:bg-zinc-900"
-        />
-        {error && (
-          <p role="alert" className="text-sm text-red-600 dark:text-red-400">
-            {error}
-          </p>
-        )}
-        <button
-          type="submit"
-          disabled={busy || !password}
-          className="min-h-12 rounded-xl bg-sky-600 font-semibold text-white disabled:opacity-50"
-        >
-          {busy ? 'Signing in…' : 'Sign in'}
-        </button>
-      </form>
-    </main>
+    <div className="min-h-dvh bg-linear-to-b from-accent-soft to-canvas to-60%">
+      <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-end gap-8 px-6 pb-[calc(3rem+env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)]">
+        <div className="flex flex-col gap-2">
+          <span aria-hidden="true" className="size-3 rounded-full bg-coral" />
+          <h1 className="font-display text-6xl leading-none font-normal tracking-tight">AI PM</h1>
+          <p className="text-muted">Your tasks, plans and reminders.</p>
+        </div>
+        <form onSubmit={submit} className="flex flex-col gap-3">
+          <label htmlFor="password" className="text-sm font-medium text-muted">
+            Password
+          </label>
+          <input
+            id="password"
+            type="password"
+            autoComplete="current-password"
+            autoFocus
+            required
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            className={field}
+          />
+          {error && (
+            <p role="alert" className="text-sm text-danger">
+              {error}
+            </p>
+          )}
+          <button
+            type="submit"
+            disabled={busy || !password}
+            className={button('primary')}
+          >
+            {busy ? 'Signing in…' : 'Sign in'}
+          </button>
+        </form>
+      </main>
+    </div>
   )
 }

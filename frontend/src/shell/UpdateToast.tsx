@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 
 import { applyUpdate } from '../lib/applyUpdate.ts'
+import { Icon } from '../ui/Icon.tsx'
 
 /** Check for a new version when the app comes back to the foreground (it can stay open for days). */
 function checkOnVisible(registration: ServiceWorkerRegistration | undefined): void {
@@ -34,22 +35,23 @@ export function UpdateToast() {
       role="status"
       className="fixed inset-x-0 top-[calc(0.5rem+env(safe-area-inset-top))] z-50 flex justify-center px-4"
     >
-      <div className="flex w-full max-w-md items-center gap-2 rounded-xl bg-sky-600 text-white shadow-lg">
+      <div className="flex w-full max-w-md items-center gap-2 rounded-full bg-ink pl-2 text-canvas shadow-float">
         <button
           type="button"
-          className="min-h-12 flex-1 px-4 text-left font-semibold"
+          className="flex min-h-12 flex-1 items-center gap-2 px-3 text-left font-semibold"
           aria-busy={updating}
           onClick={update}
         >
+          <span aria-hidden="true" className="size-2 rounded-full bg-coral" />
           {updating ? 'Updating\u2026' : 'New version, tap to reload'}
         </button>
         <button
           type="button"
           aria-label="Later"
-          className="min-h-12 min-w-12"
+          className="flex min-h-12 min-w-12 items-center justify-center opacity-70"
           onClick={() => setNeedRefresh(false)}
         >
-          ✕
+          <Icon name="close" className="size-5" />
         </button>
       </div>
     </div>

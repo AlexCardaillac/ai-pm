@@ -27,3 +27,6 @@ dist-ssr
 # Playwright
 /test-results/
 /playwright-report/
+
+# Design screenshots (e2e/screenshots.spec.ts)
+/screenshots/

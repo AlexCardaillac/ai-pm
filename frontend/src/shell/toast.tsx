@@ -1,5 +1,6 @@
 import { type ReactNode, useCallback, useMemo, useState } from 'react'
 
+import { Icon } from '../ui/Icon.tsx'
 import { type Toast, ToastContext } from './useToast.ts'
 
 let nextId = 1
@@ -34,13 +35,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={toast.id}
             role="status"
-            className="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-xl bg-zinc-900 px-4 py-3 text-sm text-white shadow-lg dark:bg-zinc-100 dark:text-zinc-900"
+            className="pointer-events-auto flex w-full max-w-md items-center gap-2 rounded-3xl bg-ink py-1.5 pr-1.5 pl-5 text-sm text-canvas shadow-float"
           >
             <span className="flex-1">{toast.message}</span>
             {toast.action && (
               <button
                 type="button"
-                className="min-h-11 rounded-lg px-3 font-semibold text-sky-300 dark:text-sky-700"
+                className="min-h-11 rounded-full bg-canvas/15 px-4 font-semibold"
                 onClick={() => {
                   toast.action?.run()
                   dismiss(toast.id)
@@ -52,10 +53,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <button
               type="button"
               aria-label="Dismiss"
-              className="min-h-11 min-w-11 rounded-lg opacity-70"
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-full opacity-70"
               onClick={() => dismiss(toast.id)}
             >
-              ✕
+              <Icon name="close" className="size-5" />
             </button>
           </div>
         ))}
