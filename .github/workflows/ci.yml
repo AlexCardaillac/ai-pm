@@ -1,8 +1,11 @@
 name: CI
 
 on:
+  # Once per change: pull requests (Dependabot's included) run on the pull_request event, and
+  # pushes only on main (after a merge). A branch without a PR gets CI once you open one.
+  # Tags run CI through release.yml instead.
   push:
-    branches: ["**"] # tags run CI through release.yml instead
+    branches: [main]
   pull_request:
   workflow_call: # release.yml runs the same checks before publishing images
 

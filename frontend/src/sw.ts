@@ -46,9 +46,10 @@ registerRoute(
   new NetworkFirst({ cacheName: API_CACHE, networkTimeoutSeconds: 5, plugins: [markCached] }),
 )
 
-// "New version, tap to reload" (src/shell/UpdateToast.tsx) asks the waiting worker to take over.
+// "New version, tap to reload" (src/lib/applyUpdate.ts) asks the waiting worker to take over.
+// waitUntil keeps this worker alive until it has (phones stop idle workers quickly).
 self.addEventListener('message', (event) => {
-  if ((event.data as { type?: string } | null)?.type === 'SKIP_WAITING') void self.skipWaiting()
+  if ((event.data as { type?: string } | null)?.type === 'SKIP_WAITING') event.waitUntil(self.skipWaiting())
 })
 
 // A push from the backend's notification pipeline. Every push must show a notification.

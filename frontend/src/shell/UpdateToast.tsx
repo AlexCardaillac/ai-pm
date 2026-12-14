@@ -1,4 +1,7 @@
+import { useState } from 'react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
+
+import { applyUpdate } from '../lib/applyUpdate.ts'
 
 /** Check for a new version when the app comes back to the foreground (it can stay open for days). */
 function checkOnVisible(registration: ServiceWorkerRegistration | undefined): void {
@@ -10,13 +13,20 @@ function checkOnVisible(registration: ServiceWorkerRegistration | undefined): vo
 
 /**
  * "New version, tap to reload". Never reloads on its own: a reload during a chat or while
- * typing would lose work (docs/PLAN.md, Offline behaviour).
+ * typing would lose work (docs/PLAN.md, Offline behaviour). The tap applies the update itself
+ * (src/lib/applyUpdate.ts) and always ends in a reload.
  */
 export function UpdateToast() {
   const {
     needRefresh: [needRefresh, setNeedRefresh],
-    updateServiceWorker,
   } = useRegisterSW({ onRegisteredSW: (_url, registration) => checkOnVisible(registration) })
+  const [updating, setUpdating] = useState(false)
+
+  function update(): void {
+    if (updating) return
+    setUpdating(true)
+    void applyUpdate(navigator.serviceWorker, () => window.location.reload())
+  }
 
   if (!needRefresh) return null
   return (
@@ -28,9 +38,10 @@ export function UpdateToast() {
         <button
           type="button"
           className="min-h-12 flex-1 px-4 text-left font-semibold"
-          onClick={() => void updateServiceWorker()}
+          aria-busy={updating}
+          onClick={update}
         >
-          New version, tap to reload
+          {updating ? 'Updating\u2026' : 'New version, tap to reload'}
         </button>
         <button
           type="button"
