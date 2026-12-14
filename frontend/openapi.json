@@ -400,6 +400,23 @@
         "title": "ErrorEvent",
         "type": "object"
       },
+      "FeaturesOut": {
+        "properties": {
+          "enabled": {
+            "description": "Enabled feature names, in FEATURES order",
+            "items": {
+              "type": "string"
+            },
+            "title": "Enabled",
+            "type": "array"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "FeaturesOut",
+        "type": "object"
+      },
       "GoogleStatus": {
         "properties": {
           "connected_at": {
@@ -2339,6 +2356,28 @@
         "summary": "Usage",
         "tags": [
           "chat"
+        ]
+      }
+    },
+    "/api/features": {
+      "get": {
+        "description": "The features this server runs.",
+        "operationId": "enabled_features_api_features_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeaturesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Enabled Features",
+        "tags": [
+          "system"
         ]
       }
     },

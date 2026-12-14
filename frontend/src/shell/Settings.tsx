@@ -2,18 +2,17 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
 
 import { api } from '../api/client.ts'
-import { features } from '../features/index.ts'
 import { NotificationHistory } from './NotificationHistory.tsx'
 import { NotificationSettings } from './NotificationSettings.tsx'
-
-const panels = features.flatMap((feature) =>
-  feature.settingsPanel ? [{ name: feature.name, Panel: feature.settingsPanel }] : [],
-)
+import { useEnabledFeatures } from './enabledFeatures.ts'
 
 /** Shell settings: notifications, the features' panels (chat usage, Google, briefing), install help, log out. */
 export default function Settings() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const panels = useEnabledFeatures().flatMap((feature) =>
+    feature.settingsPanel ? [{ name: feature.name, Panel: feature.settingsPanel }] : [],
+  )
 
   async function logOut() {
     await api.POST('/api/auth/logout')

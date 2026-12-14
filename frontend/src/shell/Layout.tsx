@@ -1,25 +1,28 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import { NavLink, Navigate, Outlet, useLocation, useMatches, useNavigate } from 'react-router'
 
 import { onUnauthorized } from '../api/client.ts'
-import { features } from '../features/index.ts'
-import type { RouteHandle } from '../features/types.ts'
+import type { FeatureManifest, RouteHandle } from '../features/types.ts'
 import { onOutboxDrop, startOutbox } from '../lib/outbox.ts'
 import { meQueryKey, useAuth } from './auth.ts'
+import { useEnabledFeatures } from './enabledFeatures.ts'
 import { useOnline } from './online.ts'
 import { onOpenUrl } from './push.ts'
 import { TodayCardsContext } from './todayCardsContext.ts'
 import { useToast } from './useToast.ts'
 
-const navItems = features
-  .flatMap((feature) => feature.navItems)
-  .concat([{ to: '/settings', label: 'Settings', icon: '⚙︎', order: 100 }])
-  .sort((a, b) => a.order - b.order)
-
-const todayCards = features.flatMap((feature) => feature.todayCards ?? [])
-
-const FloatingAction = features.find((feature) => feature.floatingAction)?.floatingAction
+/** What the enabled features add to the frame: tabs, Today cards and the floating button. */
+function frameParts(features: FeatureManifest[]) {
+  return {
+    navItems: features
+      .flatMap((feature) => feature.navItems)
+      .concat([{ to: '/settings', label: 'Settings', icon: '⚙︎', order: 100 }])
+      .sort((a, b) => a.order - b.order),
+    todayCards: features.flatMap((feature) => feature.todayCards ?? []),
+    FloatingAction: features.find((feature) => feature.floatingAction)?.floatingAction,
+  }
+}
 
 function hidesFloatingAction(handle: unknown): boolean {
   return typeof handle === 'object' && handle !== null && (handle as RouteHandle).hideFloatingAction === true
@@ -34,6 +37,8 @@ export default function Layout() {
   const queryClient = useQueryClient()
   const toast = useToast()
   const hideFloatingAction = useMatches().some((match) => hidesFloatingAction(match.handle))
+  const features = useEnabledFeatures({ ask: auth !== 'checking' && auth !== 'signed-out' })
+  const { navItems, todayCards, FloatingAction } = useMemo(() => frameParts(features), [features])
 
   useEffect(() => startOutbox(), [])
 
