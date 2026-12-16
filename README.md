@@ -99,7 +99,7 @@ just dev                   # http://localhost:5173 (API on :8000)
 | `just lint` | ruff, pyright, oxlint, `tsc` |
 | `just test` | pytest (against Postgres) and vitest |
 | `just e2e` | Playwright on a phone-sized screen, against the production build |
-| `just evals --model <id>` | Real-model agent evaluations (uses Gemini quota) |
+| `just evals --model <id>` | Real-model agent evaluations (uses Gemini quota; run locally, not in CI) |
 | `just prod-up` / `just prod-smoke` / `just prod-down` | The production images, locally behind Caddy, with a browser smoke test |
 | `just openapi` | Regenerate the API types after changing the API |
 

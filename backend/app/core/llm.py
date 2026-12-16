@@ -4,6 +4,7 @@ Roles: `routine` (cheap, most turns), `planning` (stronger, planning-style messa
 an optional `fallback` from another provider for when the routine model is rate limited.
 """
 
+import logging
 from dataclasses import dataclass
 
 from langchain.chat_models import init_chat_model
@@ -14,6 +15,23 @@ from app.core.errors import AppError
 from app.core.fake_llm import KeywordFakeModel
 
 MAX_RETRIES = 4
+
+# langchain-google-genai logs this for every tool on every request. Gemini has no
+# `additionalProperties` (MCP tool schemas set it to false) and ignoring it changes nothing.
+GENAI_SCHEMA_LOGGER = "langchain_google_genai._function_utils"
+IGNORED_SCHEMA_KEY = "Key 'additionalProperties' is not supported in schema"
+
+
+class _DropIgnoredSchemaKey(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        return not record.getMessage().startswith(IGNORED_SCHEMA_KEY)
+
+
+def quiet_schema_warnings() -> None:
+    """Drop the harmless `additionalProperties` warning; other schema warnings still show."""
+    logger = logging.getLogger(GENAI_SCHEMA_LOGGER)
+    if not any(isinstance(f, _DropIgnoredSchemaKey) for f in logger.filters):
+        logger.addFilter(_DropIgnoredSchemaKey())
 
 
 class ModelNotConfigured(AppError):
@@ -37,6 +55,7 @@ class ModelSet:
 def _gemini(name: str, settings: Settings) -> NamedModel:
     from langchain_google_genai import ChatGoogleGenerativeAI
 
+    quiet_schema_warnings()
     assert settings.gemini_api_key is not None
     # temperature=None: newer Gemini models reject custom sampling settings.
     model = ChatGoogleGenerativeAI(

@@ -11,9 +11,15 @@ The calendar is always a FakeCalendar: evals never reach Google.
     just evals --model gemini-3.6-flash --tag planning --case plan-sonar-order
     just evals --fake                                                    # plumbing check, free
 
+A case whose run never finished is tried once more: after a 503 or a timeout at once, after a
+rate limit in a minute (per-minute limits clear by then). A timeout that repeats is a failure
+(the app stops runs at 90 s too); a 503 that repeats is an error, left out of the pass rate. A
+rate limit that repeats means the daily quota is used up: that model stops, and the rest of its
+cases are reported as not run.
+
 The report goes to `evals/reports/<date>-<model>.md`. The exit code is 1 when a model passes
-fewer than `--min-pass` (90%) of the cases run. Real models cost quota (the free tier counts
-requests per day): never run this from tests.
+fewer than `--min-pass` (90%) of the cases that ran, or didn't run them all. Real models cost
+quota (the free tier counts requests per day): run this by hand only, never from tests or CI.
 """
 
 from __future__ import annotations
@@ -25,7 +31,7 @@ import os
 import re
 import sys
 import time
-from collections.abc import Iterator
+from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from datetime import time as clock
@@ -45,6 +51,8 @@ EVAL_PASSWORD = "evals-password"  # the throwaway API's login; a test value, not
 ORIGIN = "http://evals.local"
 REJECT_MESSAGE = "No, leave it as it is."
 MAX_APPROVAL_ROUNDS = 4
+# Seconds before trying a case again, by the kind of error that stopped its run.
+RETRY_WAIT = {"rate_limited": 60.0, "unavailable": 10.0, "timeout": 3.0}
 
 Json = dict[str, Any]
 
@@ -138,6 +146,31 @@ def read_stream(body: str, transcript: Transcript) -> list[Json] | None:
         elif event == "error":
             transcript.errors.append(f"{data['code']}: {data['message']}")
     return actions
+
+
+def error_kind(transcript: Transcript) -> str | None:
+    """Why the run never finished: "rate_limited", "unavailable" (503) or "timeout"; else None."""
+    codes = {error.partition(": ")[0]: error for error in transcript.errors}
+    if "rate_limited" in codes:
+        return "rate_limited"
+    failed = codes.get("agent_failed", "")
+    if "503" in failed or "UNAVAILABLE" in failed:
+        return "unavailable"
+    if "timeout" in codes:
+        return "timeout"
+    return None
+
+
+def add_usage(first: Json, second: Json) -> Json:
+    """Usage of two attempts at a case, added up (each attempt starts from an empty database)."""
+    calls: dict[str, int] = dict(first.get("model_calls", {}))
+    for model, count in second.get("model_calls", {}).items():
+        calls[model] = calls.get(model, 0) + count
+    return {
+        "model_calls": calls,
+        "input_tokens": first.get("input_tokens", 0) + second.get("input_tokens", 0),
+        "output_tokens": first.get("output_tokens", 0) + second.get("output_tokens", 0),
+    }
 
 
 # --- grading ---------------------------------------------------------------------------------
@@ -292,20 +325,36 @@ class CaseResult:
     transcript: Transcript
     seconds: float
     usage: Json
+    attempts: int = 1
+    # "rate_limited" or "unavailable" when even the last attempt never ran: not graded.
+    error: str | None = None
 
     @property
     def passed(self) -> bool:
-        return not self.failures
+        return self.error is None and not self.failures
 
 
 @dataclass
 class ModelRun:
     model: str
     results: list[CaseResult] = field(default_factory=list[CaseResult])
+    not_run: list[Case] = field(default_factory=list[Case])
+    stopped: str | None = None  # why the model stopped before its last case
 
     def rate(self, tag: str | None = None) -> tuple[int, int]:
-        chosen = [r for r in self.results if tag is None or tag in r.case.tags]
+        """Passed and graded cases: errors and cases not run are left out."""
+        chosen = [r for r in self.graded() if tag is None or tag in r.case.tags]
         return sum(r.passed for r in chosen), len(chosen)
+
+    def graded(self) -> list[CaseResult]:
+        return [r for r in self.results if r.error is None]
+
+    def errors(self) -> list[CaseResult]:
+        return [r for r in self.results if r.error is not None]
+
+    @property
+    def complete(self) -> bool:
+        return not self.errors() and not self.not_run
 
 
 def _database_url() -> str:
@@ -363,6 +412,9 @@ def configure(url: str, *, fake: bool) -> None:
     command.upgrade(config, "head")
 
 
+Attempt = Callable[[Case], Awaitable[CaseResult]]
+
+
 class Runner:
     def __init__(self, models: list[str], *, pause: float) -> None:
         self.models = models
@@ -408,20 +460,48 @@ class Runner:
             targets=in_process_targets(app.state.features),
         )
         app.state.agent = agent
-        run = ModelRun(model)
         try:
-            for index, case in enumerate(cases):
-                if index and self.pause:
-                    await asyncio.sleep(self.pause)
-                result = await self.run_case(app, http, case)
-                mark = "pass" if result.passed else "FAIL"
-                print(f"  {mark}  {case.id}  ({result.seconds:.1f}s)", flush=True)
-                for failure in result.failures:
-                    print(f"        - {failure}", flush=True)
-                run.results.append(result)
+            return await self.run_cases(model, cases, lambda case: self.run_case(app, http, case))
         finally:
             await agent.aclose()
+
+    async def run_cases(self, model: str, cases: list[Case], attempt: Attempt) -> ModelRun:
+        """Every case once (twice if its run never finished), until the quota runs out."""
+        run = ModelRun(model)
+        for index, case in enumerate(cases):
+            if run.stopped:
+                run.not_run.append(case)
+                continue
+            if index and self.pause:
+                await asyncio.sleep(self.pause)
+            result = await self.retrying(case, attempt)
+            mark = "ERROR" if result.error else "pass" if result.passed else "FAIL"
+            print(f"  {mark}  {case.id}  ({result.seconds:.1f}s)", flush=True)
+            for failure in result.failures:
+                print(f"        - {failure}", flush=True)
+            run.results.append(result)
+            if result.error == "rate_limited":
+                run.stopped = f"still rate limited at {case.id} after a minute: quota used up"
+                print(f"  {model} stopped: {run.stopped}", flush=True)
         return run
+
+    async def retrying(self, case: Case, attempt: Attempt) -> CaseResult:
+        """Run a case; if its run never finished (rate limit, 503, timeout), wait, run it again."""
+        first = await attempt(case)
+        kind = error_kind(first.transcript)
+        if kind is None:
+            return first
+        wait = RETRY_WAIT[kind]
+        print(f"  ...   {case.id}: {kind}, trying again in {wait:.0f}s", flush=True)
+        await asyncio.sleep(wait)
+        second = await attempt(case)
+        second.attempts = 2
+        second.seconds += first.seconds
+        second.usage = add_usage(first.usage, second.usage)
+        kind = error_kind(second.transcript)
+        if kind in ("rate_limited", "unavailable"):
+            second.error = kind
+        return second
 
     async def run_case(self, app: Any, http: Any, case: Case) -> CaseResult:
         from sqlalchemy import text
@@ -562,8 +642,10 @@ def report(
     lines = [
         f"# Agent evals, {today.isoformat()}",
         "",
-        f"{len(cases)} cases from `{source}`. Pass mark: {threshold:.0%} of cases.",
-        "Each model answered every case, on both routes (no fallback model).",
+        f"{len(cases)} cases from `{source}`. Pass mark: {threshold:.0%} of the cases that ran.",
+        "Each model answers on both routes (no fallback model). A case whose run never finished",
+        "(rate limit, 503, timeout) is tried once more; a 503 or rate limit that repeats is an",
+        "error, left out of the pass rate.",
         "",
         "## Pass rates",
         "",
@@ -573,6 +655,15 @@ def report(
     for tag in [*tags, None]:
         label = "**all**" if tag is None else tag
         lines.append(f"| {label} | " + " | ".join(percent(*run.rate(tag)) for run in runs) + " |")
+    if any(not run.complete for run in runs):
+        lines.append(
+            "| errors, not run | "
+            + " | ".join(f"{len(run.errors())}, {len(run.not_run)}" for run in runs)
+            + " |"
+        )
+    stops = [f"- `{run.model}` stopped: {run.stopped}." for run in runs if run.stopped]
+    if stops:
+        lines += ["", *stops]
     lines += [
         "",
         "## Cost",
@@ -597,25 +688,38 @@ def report(
     ]
     by_model = [{r.case.id: r for r in run.results} for run in runs]
     for case in cases:
-        marks = ["pass" if results[case.id].passed else "**fail**" for results in by_model]
+        marks = [case_mark(results.get(case.id)) for results in by_model]
         lines.append(f"| {case.id} | {', '.join(case.tags)} | " + " | ".join(marks) + " |")
     for run in runs:
         failed = [r for r in run.results if not r.passed]
         if not failed:
             continue
-        lines += ["", f"## Failures: `{run.model}`", ""]
+        lines += ["", f"## Failures and errors: `{run.model}`", ""]
         for result in failed:
             reply = " ".join(result.transcript.reply.split())
             reply = reply if len(reply) <= 300 else f"{reply[:300]}…"
+            error = f" (error: {result.error})" if result.error else ""
+            heading = f"### {result.case.id}{error}"
+            tried = ["- Tried twice"] if result.attempts > 1 else []
             lines += [
-                f"### {result.case.id}",
+                heading,
                 "",
+                *tried,
                 *[f"- {failure}" for failure in result.failures],
                 f"- Tools: {', '.join(result.transcript.tools) or 'none'}",
                 f"- Reply: {reply or '(none)'}",
                 "",
             ]
     return "\n".join(lines).rstrip() + "\n"
+
+
+def case_mark(result: CaseResult | None) -> str:
+    if result is None:
+        return "not run"
+    if result.error:
+        return f"error ({result.error})"
+    mark = "pass" if result.passed else "**fail**"
+    return f"{mark} (2nd try)" if result.attempts > 1 else mark
 
 
 def _tag_order(tag: str) -> tuple[int, str]:
@@ -685,8 +789,9 @@ def main() -> int:
     failing = False
     for run in runs:
         passed, total = run.rate()
-        print(f"  {run.model}: {percent(passed, total)}")
-        failing |= passed < args.min_pass * total
+        missing = f", {len(run.errors())} errors, {len(run.not_run)} not run"
+        print(f"  {run.model}: {percent(passed, total)}{missing if not run.complete else ''}")
+        failing |= passed < args.min_pass * total or not run.complete
     return 1 if failing else 0
 
 
