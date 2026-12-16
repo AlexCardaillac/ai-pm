@@ -1,5 +1,6 @@
 # Vite dev server for docker-compose.dev.yml. The production build is served by Caddy (Milestone 6).
-FROM node:26-trixie-slim
+# Base image from AWS's mirror of the Docker official images (same tag): no Docker Hub limits.
+FROM public.ecr.aws/docker/library/node:26-trixie-slim
 RUN npm install -g pnpm@12.25.1
 WORKDIR /app
 EXPOSE 5173

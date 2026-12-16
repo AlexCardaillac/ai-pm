@@ -22,7 +22,8 @@ x-backend: &backend
 
 services:
   db:
-    image: postgres:19-trixie
+    # AWS mirror of the Docker official image (same tag): no Docker Hub rate limits.
+    image: public.ecr.aws/docker/library/postgres:19-trixie
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-aipm}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-aipm}
