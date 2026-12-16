@@ -13,12 +13,6 @@ export interface NavItem {
   order: number
 }
 
-/** Set as a route's `handle` to change how the shell frames that screen. */
-export interface RouteHandle {
-  /** Hide the floating button (the screen has its own control at the bottom). */
-  hideFloatingAction?: boolean
-}
-
 export interface FeatureManifest {
   name: string
   /** Routes rendered inside the signed-in layout. */
@@ -30,6 +24,4 @@ export interface FeatureManifest {
   taskBadges?: ComponentType<{ task: Task }>[]
   /** Cards at the top of the Today screen (briefing: the morning briefing). */
   todayCards?: ComponentType[]
-  /** The floating button shown on every screen (tasks: quick add). At most one feature. */
-  floatingAction?: ComponentType
 }

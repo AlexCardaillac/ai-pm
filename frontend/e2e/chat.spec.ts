@@ -24,8 +24,6 @@ function assistant(page: Page) {
 test('chat adds a task with a tool chip, and a rejected delete leaves it alone', async ({ page }) => {
   const title = unique('Chat task')
   await newChat(page)
-  // The thread screen has its own message box, so the quick-add + is hidden.
-  await expect(page.getByRole('button', { name: 'Add task' })).toHaveCount(0)
 
   await say(page, `add ${title}`)
   await expect(assistant(page).last()).toContainText(`Added "${title}".`)

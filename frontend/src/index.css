@@ -17,7 +17,7 @@
   --line: #eee1dd;
   --ink: #1c1714;
   --muted: #6e6258;
-  /* Text and fills with white text. The brighter coral is for the + button and decoration. */
+  /* Text and fills with white text. The brighter coral is for small accents (dots). */
   --accent: #c23c1d;
   --coral: #d84626;
   --on-accent: #ffffff;

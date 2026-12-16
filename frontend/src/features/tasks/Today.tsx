@@ -6,6 +6,7 @@ import { PageHeader } from '../../ui/PageHeader.tsx'
 import { card, sectionTitle } from '../../ui/styles.ts'
 import { CachedBanner } from './CachedBanner.tsx'
 import { addDays, ownerToday } from './dates.ts'
+import { QuickAddField } from './QuickAdd.tsx'
 import { useToday, useTodayChange } from './queries.ts'
 import { usePendingQuickAdds } from './quickAdd.ts'
 import { parseQuickAdd } from './quickParse.ts'
@@ -86,6 +87,7 @@ export default function Today() {
   return (
     <div className="flex flex-col gap-5 py-6">
       <PageHeader title="Today" eyebrow={`${greeting()} · ${longDate(day)}`} />
+      <QuickAddField />
       <CachedBanner cachedAt={today.data?.cachedAt ?? null} />
       {today.data && <Summary view={today.data.data} />}
       <TodayCards />
@@ -132,7 +134,7 @@ export default function Today() {
         )
       })}
       {today.isSuccess && empty && (
-        <p className="py-12 text-center text-muted">Nothing here. Tap + to add a task.</p>
+        <p className="py-12 text-center text-muted">Nothing here. Add a task above.</p>
       )}
     </div>
   )

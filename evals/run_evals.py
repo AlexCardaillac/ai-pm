@@ -7,8 +7,8 @@ grades the tools that ran, the tasks left in the database, the events booked and
 The calendar is always a FakeCalendar: evals never reach Google.
 
     just evals --model gemini-3.5-flash-lite
-    just evals --model gemini-3.5-flash-lite --model gemini-3.8-flash   # one report, compared
-    just evals --model gemini-3.8-flash --tag planning --case plan-sonar-order
+    just evals --model gemini-3.5-flash-lite --model gemini-3.6-flash   # one report, compared
+    just evals --model gemini-3.6-flash --tag planning --case plan-sonar-order
     just evals --fake                                                    # plumbing check, free
 
 The report goes to `evals/reports/<date>-<model>.md`. The exit code is 1 when a model passes

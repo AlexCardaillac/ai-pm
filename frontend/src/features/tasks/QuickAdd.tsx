@@ -1,10 +1,9 @@
-import { type FormEvent, type KeyboardEvent, type ReactNode, useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
+import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 
 import { useToast } from '../../shell/useToast.ts'
 import { Icon } from '../../ui/Icon.tsx'
-import { chip, field, pill } from '../../ui/styles.ts'
+import { card, chip, pill } from '../../ui/styles.ts'
 import { dueLabel, ownerToday } from './dates.ts'
 import { quickAdd } from './quickAdd.ts'
 import { type ParsedTask, QuickParseError, parseQuickAdd } from './quickParse.ts'
@@ -30,47 +29,39 @@ function preview(text: string, today: string): Preview {
 }
 
 /**
- * The floating + and its bottom sheet. The sheet is always in the page (hidden), so the tap
- * on + can focus the field directly: iOS only opens the keyboard for focus in a user gesture.
+ * Quick add, as a field at the top of Today: type with the grammar (#project !h fri) and press
+ * Enter. The hint chips and the live preview show while the field is in use.
  */
-export function QuickAdd() {
-  const [open, setOpen] = useState(false)
+export function QuickAddField() {
   const [text, setText] = useState('')
+  const [focused, setFocused] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const [params, setParams] = useSearchParams()
   const toast = useToast()
   const today = ownerToday()
   const parsed = preview(text, today)
+  const active = focused || text.trim() !== ''
 
-  // The manifest's "Add task" shortcut opens /today?add=1 with the sheet up.
+  // The manifest's "Add task" shortcut opens /today?add=1: focus the field, then drop the flag.
   const fromShortcut = params.get('add') === '1'
-  const isOpen = open || fromShortcut
-
-  function show() {
-    flushSync(() => setOpen(true))
+  useEffect(() => {
+    if (!fromShortcut) return
     input.current?.focus()
-  }
-
-  function close() {
-    setOpen(false)
-    input.current?.blur()
-    if (fromShortcut) {
-      setParams(
-        (current) => {
-          current.delete('add')
-          return current
-        },
-        { replace: true },
-      )
-    }
-  }
+    setParams(
+      (current) => {
+        current.delete('add')
+        return current
+      },
+      { replace: true },
+    )
+  }, [fromShortcut, setParams])
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (!parsed?.ok) return
     const saved = text
     setText('')
-    close()
+    input.current?.blur() // close the keyboard, so the new task shows in the list
     try {
       await quickAdd(saved)
     } catch (error) {
@@ -85,63 +76,47 @@ export function QuickAdd() {
   }
 
   function onKeyDown(event: KeyboardEvent) {
-    if (event.key === 'Escape') close()
+    if (event.key === 'Escape') input.current?.blur()
   }
 
   return (
-    <>
-      <button
-        type="button"
-        aria-label="Add task"
-        onClick={show}
-        className="fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 flex size-15 items-center justify-center rounded-full bg-coral text-on-accent shadow-float active:scale-95 [@media(min-width:36rem)]:right-[calc(50%-17rem)]"
-      >
-        <Icon name="plus" className="size-7" />
-      </button>
-      <div
-        className={`fixed inset-0 z-40 bg-ink/30 transition-opacity ${isOpen ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
-        onClick={close}
-        aria-hidden="true"
-      />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Quick add"
-        aria-hidden={!isOpen}
-        onKeyDown={onKeyDown}
-        className={`fixed inset-x-0 bottom-0 z-50 mx-auto max-w-xl rounded-t-[2rem] bg-surface px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-float transition-transform ${isOpen ? 'translate-y-0' : 'pointer-events-none translate-y-full'}`}
-      >
-        <span aria-hidden="true" className="mx-auto mb-3 block h-1 w-10 rounded-full bg-line" />
-        <form onSubmit={submit} className="flex flex-col gap-4">
-          <h2 className="font-display text-3xl font-normal">New task</h2>
-          <div className="flex gap-2">
-            <input
-              ref={input}
-              aria-label="New task"
-              placeholder="Reply to reviewers #banq !h fri"
-              enterKeyHint="done"
-              autoComplete="off"
-              tabIndex={isOpen ? 0 : -1}
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-              className={`${field} flex-1 rounded-full bg-canvas`}
-            />
-            <button
-              type="submit"
-              aria-label="Add"
-              tabIndex={isOpen ? 0 : -1}
-              disabled={!parsed?.ok}
-              className="flex size-12 shrink-0 items-center justify-center rounded-full bg-ink text-canvas transition active:scale-95 disabled:opacity-30"
-            >
-              <Icon name="arrowUp" className="size-5" />
-            </button>
-          </div>
-          <div className="-mx-5 flex gap-2 overflow-x-auto px-5">
+    <form
+      onSubmit={submit}
+      onFocus={() => setFocused(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false)
+      }}
+      className={`${card} flex flex-col gap-3 p-2 transition ${active ? 'ring-2 ring-accent/40' : ''}`}
+    >
+      <div className="flex items-center gap-1">
+        <Icon name="plus" className="ml-2 size-5 shrink-0 text-accent" />
+        <input
+          ref={input}
+          aria-label="New task"
+          placeholder="Add a task…"
+          enterKeyHint="done"
+          autoComplete="off"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          onKeyDown={onKeyDown}
+          className="min-h-11 min-w-0 flex-1 bg-transparent px-2 text-base placeholder:text-muted focus:outline-none"
+        />
+        <button
+          type="submit"
+          aria-label="Add"
+          disabled={!parsed?.ok}
+          className="flex size-11 shrink-0 items-center justify-center rounded-full bg-ink text-canvas transition active:scale-95 disabled:opacity-30"
+        >
+          <Icon name="arrowUp" className="size-5" />
+        </button>
+      </div>
+      {active && (
+        <div className="flex flex-col gap-3 px-2 pb-2">
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4">
             {HINTS.map((hint) => (
               <button
                 key={hint.label}
                 type="button"
-                tabIndex={isOpen ? 0 : -1}
                 onPointerDown={(event) => event.preventDefault() /* keep the keyboard open */}
                 onClick={() => addHint(hint.insert)}
                 className={`${chip} font-mono`}
@@ -169,10 +144,11 @@ export function QuickAdd() {
               </p>
             )}
             {parsed?.ok === false && <p>{parsed.message}</p>}
+            {!parsed && <p>#project, !h for high priority, and a day such as tmr, fri or 27/11.</p>}
           </div>
-        </form>
-      </div>
-    </>
+        </div>
+      )}
+    </form>
   )
 }
 

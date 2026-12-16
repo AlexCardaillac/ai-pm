@@ -55,7 +55,7 @@ test('design screenshots', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible()
   await shoot(page, '01-today')
 
-  await page.getByRole('button', { name: 'Add task' }).click()
+  await page.getByRole('textbox', { name: 'New task' }).click()
   await page.getByRole('textbox', { name: 'New task' }).fill('Write the abstract #thesis !h fri')
   await shoot(page, '02-quick-add')
   await page.keyboard.press('Escape')
