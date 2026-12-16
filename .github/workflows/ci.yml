@@ -34,7 +34,8 @@ jobs:
         working-directory: backend
     services:
       db:
-        image: postgres:19-trixie
+        # AWS mirror of the Docker official image: no Docker Hub rate limits for anonymous pulls.
+        image: public.ecr.aws/docker/library/postgres:19-trixie
         env:
           POSTGRES_USER: aipm
           POSTGRES_PASSWORD: aipm
@@ -101,7 +102,8 @@ jobs:
         working-directory: frontend
     services:
       db:
-        image: postgres:19-trixie
+        # AWS mirror of the Docker official image: no Docker Hub rate limits for anonymous pulls.
+        image: public.ecr.aws/docker/library/postgres:19-trixie
         env:
           POSTGRES_USER: aipm
           POSTGRES_PASSWORD: aipm

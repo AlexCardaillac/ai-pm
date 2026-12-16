@@ -7,12 +7,12 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible()
 })
 
-test('quick add: the task is in the list within 5 seconds of tapping +', async ({ page }) => {
+test('quick add: the task is in the list within 5 seconds of tapping the field', async ({ page }) => {
   const title = unique('Reply to reviewers')
   const started = Date.now()
 
-  await page.getByRole('button', { name: 'Add task' }).click()
   const field = page.getByRole('textbox', { name: 'New task' })
+  await field.click()
   await field.fill(`${title} #e2e !h tmr`)
   await expect(page.getByTestId('quick-add-preview')).toContainText(`${title} · #e2e · high · Tomorrow`)
   await field.press('Enter')
@@ -21,6 +21,12 @@ test('quick add: the task is in the list within 5 seconds of tapping +', async (
   expect(Date.now() - started).toBeLessThan(5_000)
   await expect(row(page, title)).toContainText('#e2e')
   await expect(row(page, title)).toContainText('Tomorrow')
+})
+
+test('the Add task shortcut focuses the quick-add field', async ({ page }) => {
+  await page.goto('/today?add=1')
+  await expect(page.getByRole('textbox', { name: 'New task' })).toBeFocused()
+  await expect(page).toHaveURL(/\/today$/)
 })
 
 test('done: the round button completes the task, Undo brings it back', async ({ page }) => {

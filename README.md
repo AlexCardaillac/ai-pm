@@ -21,7 +21,7 @@ directly.
 
 - **Today** lists what is overdue, due today, in progress and blocked. Swipe right to mark a task done
   (with Undo), and swipe left to snooze it to tomorrow.
-- **Quick add** (the + button) parses one line, with no AI involved:
+- **Quick add** (the field at the top of Today) parses one line, with no AI involved:
   `Reply to reviewers #paper !h tmr`.
   - `#name` sets the project.
   - `!h`, `!m` and `!l` (or `!high`, `!med`, `!low`) set the priority.
@@ -99,7 +99,7 @@ just dev                   # http://localhost:5173 (API on :8000)
 | `just lint` | ruff, pyright, oxlint, `tsc` |
 | `just test` | pytest (against Postgres) and vitest |
 | `just e2e` | Playwright on a phone-sized screen, against the production build |
-| `just evals --model <id>` | Real-model agent evaluations (uses Gemini quota) |
+| `just evals --model <id>` | Real-model agent evaluations (uses Gemini quota; run locally, not in CI) |
 | `just prod-up` / `just prod-smoke` / `just prod-down` | The production images, locally behind Caddy, with a browser smoke test |
 | `just openapi` | Regenerate the API types after changing the API |
 

@@ -1,8 +1,9 @@
-import { type FormEvent, type KeyboardEvent, useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
+import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 
 import { useToast } from '../../shell/useToast.ts'
+import { Icon } from '../../ui/Icon.tsx'
+import { card, chip, pill } from '../../ui/styles.ts'
 import { dueLabel, ownerToday } from './dates.ts'
 import { quickAdd } from './quickAdd.ts'
 import { type ParsedTask, QuickParseError, parseQuickAdd } from './quickParse.ts'
@@ -28,47 +29,39 @@ function preview(text: string, today: string): Preview {
 }
 
 /**
- * The floating + and its bottom sheet. The sheet is always in the page (hidden), so the tap
- * on + can focus the field directly: iOS only opens the keyboard for focus in a user gesture.
+ * Quick add, as a field at the top of Today: type with the grammar (#project !h fri) and press
+ * Enter. The hint chips and the live preview show while the field is in use.
  */
-export function QuickAdd() {
-  const [open, setOpen] = useState(false)
+export function QuickAddField() {
   const [text, setText] = useState('')
+  const [focused, setFocused] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const [params, setParams] = useSearchParams()
   const toast = useToast()
   const today = ownerToday()
   const parsed = preview(text, today)
+  const active = focused || text.trim() !== ''
 
-  // The manifest's "Add task" shortcut opens /today?add=1 with the sheet up.
+  // The manifest's "Add task" shortcut opens /today?add=1: focus the field, then drop the flag.
   const fromShortcut = params.get('add') === '1'
-  const isOpen = open || fromShortcut
-
-  function show() {
-    flushSync(() => setOpen(true))
+  useEffect(() => {
+    if (!fromShortcut) return
     input.current?.focus()
-  }
-
-  function close() {
-    setOpen(false)
-    input.current?.blur()
-    if (fromShortcut) {
-      setParams(
-        (current) => {
-          current.delete('add')
-          return current
-        },
-        { replace: true },
-      )
-    }
-  }
+    setParams(
+      (current) => {
+        current.delete('add')
+        return current
+      },
+      { replace: true },
+    )
+  }, [fromShortcut, setParams])
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (!parsed?.ok) return
     const saved = text
     setText('')
-    close()
+    input.current?.blur() // close the keyboard, so the new task shows in the list
     try {
       await quickAdd(saved)
     } catch (error) {
@@ -83,81 +76,90 @@ export function QuickAdd() {
   }
 
   function onKeyDown(event: KeyboardEvent) {
-    if (event.key === 'Escape') close()
+    if (event.key === 'Escape') input.current?.blur()
   }
 
   return (
-    <>
-      <button
-        type="button"
-        aria-label="Add task"
-        onClick={show}
-        className="fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 flex size-14 items-center justify-center rounded-full bg-sky-600 text-3xl text-white shadow-lg active:scale-95"
-      >
-        +
-      </button>
-      <div
-        className={`fixed inset-0 z-40 bg-black/30 transition-opacity ${isOpen ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
-        onClick={close}
-        aria-hidden="true"
-      />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Quick add"
-        aria-hidden={!isOpen}
-        onKeyDown={onKeyDown}
-        className={`fixed inset-x-0 bottom-0 z-50 mx-auto max-w-xl rounded-t-2xl bg-white px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl transition-transform dark:bg-zinc-900 ${isOpen ? 'translate-y-0' : 'pointer-events-none translate-y-full'}`}
-      >
-        <form onSubmit={submit} className="flex flex-col gap-3">
-          <div className="flex gap-2">
-            <input
-              ref={input}
-              aria-label="New task"
-              placeholder="Reply to reviewers #banq !h fri"
-              enterKeyHint="done"
-              autoComplete="off"
-              tabIndex={isOpen ? 0 : -1}
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-              className="min-h-12 flex-1 rounded-xl border border-zinc-300 bg-white px-4 text-base dark:border-zinc-700 dark:bg-zinc-950"
-            />
-            <button
-              type="submit"
-              tabIndex={isOpen ? 0 : -1}
-              disabled={!parsed?.ok}
-              className="min-h-12 rounded-xl bg-sky-600 px-4 font-semibold text-white disabled:opacity-40"
-            >
-              Add
-            </button>
-          </div>
-          <div className="flex gap-2 overflow-x-auto">
+    <form
+      onSubmit={submit}
+      onFocus={() => setFocused(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false)
+      }}
+      className={`${card} flex flex-col gap-3 p-2 transition ${active ? 'ring-2 ring-accent/40' : ''}`}
+    >
+      <div className="flex items-center gap-1">
+        <Icon name="plus" className="ml-2 size-5 shrink-0 text-accent" />
+        <input
+          ref={input}
+          aria-label="New task"
+          placeholder="Add a task…"
+          enterKeyHint="done"
+          autoComplete="off"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          onKeyDown={onKeyDown}
+          className="min-h-11 min-w-0 flex-1 bg-transparent px-2 text-base placeholder:text-muted focus:outline-none"
+        />
+        <button
+          type="submit"
+          aria-label="Add"
+          disabled={!parsed?.ok}
+          className="flex size-11 shrink-0 items-center justify-center rounded-full bg-ink text-canvas transition active:scale-95 disabled:opacity-30"
+        >
+          <Icon name="arrowUp" className="size-5" />
+        </button>
+      </div>
+      {active && (
+        <div className="flex flex-col gap-3 px-2 pb-2">
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4">
             {HINTS.map((hint) => (
               <button
                 key={hint.label}
                 type="button"
-                tabIndex={isOpen ? 0 : -1}
                 onPointerDown={(event) => event.preventDefault() /* keep the keyboard open */}
                 onClick={() => addHint(hint.insert)}
-                className="min-h-11 rounded-full bg-zinc-100 px-4 font-mono text-sm dark:bg-zinc-800"
+                className={`${chip} font-mono`}
               >
                 {hint.label}
               </button>
             ))}
           </div>
-          <div aria-live="polite" className="min-h-6 text-sm text-zinc-600 dark:text-zinc-400">
+          <div aria-live="polite" className="min-h-7 text-sm text-muted">
             {parsed?.ok === true && (
-              <p data-testid="quick-add-preview">
-                <strong className="text-zinc-900 dark:text-zinc-100">{parsed.task.title}</strong>
-                {parsed.task.project && <> · #{parsed.task.project}</>}
-                {parsed.task.priority !== 'medium' && <> · {parsed.task.priority}</>}
-                {parsed.task.dueDate && <> · {dueLabel(parsed.task.dueDate, today)}</>}
+              <p data-testid="quick-add-preview" className="flex flex-wrap items-center gap-1.5">
+                <strong className="mr-1 font-semibold text-ink">{parsed.task.title}</strong>
+                {parsed.task.project && <PreviewPill>#{parsed.task.project}</PreviewPill>}
+                {parsed.task.priority !== 'medium' && (
+                  <PreviewPill tone={parsed.task.priority === 'high' ? 'high' : undefined}>
+                    {parsed.task.priority}
+                  </PreviewPill>
+                )}
+                {parsed.task.dueDate && (
+                  <PreviewPill>
+                    <Icon name="calendar" className="size-3.5" />
+                    {dueLabel(parsed.task.dueDate, today)}
+                  </PreviewPill>
+                )}
               </p>
             )}
             {parsed?.ok === false && <p>{parsed.message}</p>}
+            {!parsed && <p>#project, !h for high priority, and a day such as tmr, fri or 27/11.</p>}
           </div>
-        </form>
-      </div>
+        </div>
+      )}
+    </form>
+  )
+}
+
+/** One parsed field. The hidden " · " keeps the preview readable as one sentence. */
+function PreviewPill({ children, tone }: { children: ReactNode; tone?: 'high' }) {
+  return (
+    <>
+      <span className="sr-only"> · </span>
+      <span className={`${pill} ${tone === 'high' ? 'bg-danger-soft text-danger' : 'bg-surface-2 text-ink'}`}>
+        {children}
+      </span>
     </>
   )
 }

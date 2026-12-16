@@ -8,10 +8,11 @@ export function unique(label: string): string {
   return `${label} ${Math.random().toString(36).slice(2, 8)}`
 }
 
-/** Open the quick-add sheet, type, and press Enter. */
+/** Type into the quick-add field at the top of Today and press Enter. */
 export async function quickAdd(page: Page, text: string): Promise<void> {
-  await page.getByRole('button', { name: 'Add task' }).click()
+  if (!new URL(page.url()).pathname.startsWith('/today')) await page.goto('/today')
   const field = page.getByRole('textbox', { name: 'New task' })
+  await field.click()
   await expect(field).toBeFocused()
   await field.fill(text)
   await field.press('Enter')

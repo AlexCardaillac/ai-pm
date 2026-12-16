@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 
 import { useToast } from '../../shell/useToast.ts'
+import { PageHeader } from '../../ui/PageHeader.tsx'
 import { ApprovalCard } from './parts.tsx'
 import { resumeRun, useApprovals } from './queries.ts'
 import { timeLabel } from './time.ts'
@@ -16,14 +17,14 @@ export default function Approvals() {
 
   return (
     <div className="flex flex-col gap-4 py-6">
-      <h1 className="text-2xl font-bold">Approvals</h1>
+      <PageHeader title="Approvals" eyebrow="Actions the assistant wants to take" />
       {approvals.isError && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           Couldn't load approvals. {approvals.error.message}
         </p>
       )}
       {approvals.isSuccess && approvals.data.length === 0 && (
-        <p className="py-12 text-center text-zinc-500">Nothing waits for your approval.</p>
+        <p className="py-12 text-center text-muted">Nothing waits for your approval.</p>
       )}
       {approvals.data?.map((approval) => (
         <ApprovalItem
@@ -65,7 +66,7 @@ function ApprovalItem({ approval, highlighted }: { approval: Approval; highlight
       ref={ref}
       id={`approval-${approval.thread_id}`}
       data-highlighted={highlighted || undefined}
-      className={highlighted ? 'rounded-2xl ring-2 ring-sky-500 ring-offset-2 dark:ring-offset-zinc-950' : undefined}
+      className={highlighted ? 'rounded-3xl ring-2 ring-accent ring-offset-2 ring-offset-canvas' : undefined}
     >
       <ApprovalCard
         actions={approval.actions}
@@ -73,10 +74,10 @@ function ApprovalItem({ approval, highlighted }: { approval: Approval; highlight
         onDecide={(decisions) => void decide(decisions)}
         heading={
           <p className="flex justify-between gap-2 text-sm">
-            <Link to={chat} className="truncate font-semibold text-sky-700 dark:text-sky-400">
+            <Link to={chat} className="truncate font-semibold text-accent">
               {approval.thread_title}
             </Link>
-            <time dateTime={approval.requested_at} className="text-zinc-500">
+            <time dateTime={approval.requested_at} className="text-muted">
               {timeLabel(approval.requested_at)}
             </time>
           </p>

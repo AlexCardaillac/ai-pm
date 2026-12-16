@@ -3,6 +3,10 @@ import { Link, useNavigate, useParams } from 'react-router'
 
 import type { Priority, Status, Task, TaskEvent, TaskPatch } from '../../api/client.ts'
 import { useToast } from '../../shell/useToast.ts'
+import { Icon } from '../../ui/Icon.tsx'
+import { BackButton } from '../../ui/PageHeader.tsx'
+import { Segmented } from '../../ui/Segmented.tsx'
+import { button, card, field, sectionTitle } from '../../ui/styles.ts'
 import { dateTimeLabel } from './dates.ts'
 import {
   useDeleteTask,
@@ -20,10 +24,14 @@ const STATUSES: { value: Status; label: string }[] = [
   { value: 'blocked', label: 'Blocked' },
   { value: 'done', label: 'Done' },
 ]
-const PRIORITIES: Priority[] = ['low', 'medium', 'high']
+const PRIORITIES: { value: Priority; label: string }[] = [
+  { value: 'low', label: 'Low' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'high', label: 'High' },
+]
 
-const inputClass =
-  'min-h-12 w-full rounded-xl border border-zinc-300 bg-white px-4 text-base dark:border-zinc-700 dark:bg-zinc-950'
+const inputClass = field
+const label = 'flex flex-col gap-2 text-sm font-medium text-muted'
 
 /** datetime-local works in the device's timezone; the API wants an instant with an offset. */
 function toLocalInput(instant: string | null): string {
@@ -77,12 +85,12 @@ export default function TaskPage() {
   const id = Number(useParams().id)
   const task = useTask(id)
 
-  if (task.isPending) return <p className="py-6 text-zinc-500">Loading…</p>
+  if (task.isPending) return <p className="py-6 text-muted">Loading…</p>
   if (task.isError) {
     return (
       <div className="flex flex-col gap-4 py-6">
         <p role="alert">{task.error.message}</p>
-        <Link to="/today" className="text-sky-600">
+        <Link to="/today" className={button('secondary')}>
           Back to Today
         </Link>
       </div>
@@ -127,27 +135,40 @@ function TaskForm({ task }: { task: Task }) {
   }
 
   return (
-    <div className="flex flex-col gap-8 py-6">
-      <button type="button" onClick={() => void navigate(-1)} className="min-h-11 self-start text-sm text-sky-600">
-        ← Back
-      </button>
-      <form onSubmit={save} className="flex flex-col gap-4">
-        <label className="flex flex-col gap-1 text-sm font-medium">
-          Title
-          <input className={inputClass} value={draft.title} required onChange={(e) => set('title', e.target.value)} />
-        </label>
-        <div className="grid grid-cols-2 gap-3">
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            Status
-            <select className={inputClass} value={draft.status} onChange={(e) => set('status', e.target.value as Status)}>
-              {STATUSES.map((s) => (
-                <option key={s.value} value={s.value}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-sm font-medium">
+    <div className="flex flex-col gap-4 py-6">
+      <div className="flex items-center justify-between gap-3 pt-2">
+        <BackButton back={{ label: 'Back', onClick: () => void navigate(-1) }} />
+        <button type="button" onClick={del} aria-label="Delete task" className={button('danger', { small: true })}>
+          <Icon name="trash" className="size-4" />
+          Delete
+        </button>
+      </div>
+      <form id="task-form" onSubmit={save} className="flex flex-col gap-4">
+        {/* A textarea so a long title wraps; field-sizing fits it to the text where supported. */}
+        <textarea
+          aria-label="Title"
+          rows={2}
+          required
+          value={draft.title}
+          onChange={(e) => set('title', e.target.value.replaceAll('\n', ' '))}
+          className="field-sizing-content resize-none rounded-2xl bg-transparent font-display text-4xl leading-tight focus:bg-surface focus:outline-none"
+        />
+        <section className={`${card} flex flex-col gap-5 p-5`}>
+          <Segmented
+            legend="Status"
+            name="status"
+            value={draft.status}
+            options={STATUSES}
+            onChange={(value) => set('status', value)}
+          />
+          <Segmented
+            legend="Priority"
+            name="priority"
+            value={draft.priority}
+            options={PRIORITIES}
+            onChange={(value) => set('priority', value)}
+          />
+          <label className={label}>
             Project
             <input
               className={inputClass}
@@ -159,34 +180,13 @@ function TaskForm({ task }: { task: Task }) {
               {projects.data?.data.map((p) => <option key={p.id} value={p.name} />)}
             </datalist>
           </label>
-        </div>
-        <fieldset className="flex flex-col gap-1">
-          <legend className="text-sm font-medium">Priority</legend>
-          <div className="mt-1 grid grid-cols-3 gap-2">
-            {PRIORITIES.map((p) => (
-              <label
-                key={p}
-                className={`flex min-h-11 items-center justify-center rounded-xl border text-sm capitalize ${draft.priority === p ? 'border-sky-600 bg-sky-50 font-semibold dark:bg-sky-950' : 'border-zinc-300 dark:border-zinc-700'}`}
-              >
-                <input
-                  type="radio"
-                  name="priority"
-                  value={p}
-                  checked={draft.priority === p}
-                  onChange={() => set('priority', p)}
-                  className="sr-only"
-                />
-                {p}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <div className="grid grid-cols-2 gap-3">
-          <label className="flex flex-col gap-1 text-sm font-medium">
+        </section>
+        <section className={`${card} grid grid-cols-2 gap-3 p-5`}>
+          <label className={label}>
             Due
             <input type="date" className={inputClass} value={draft.due_date} onChange={(e) => set('due_date', e.target.value)} />
           </label>
-          <label className="flex flex-col gap-1 text-sm font-medium">
+          <label className={label}>
             Remind me
             <input
               type="datetime-local"
@@ -195,32 +195,33 @@ function TaskForm({ task }: { task: Task }) {
               onChange={(e) => set('remind_at', e.target.value)}
             />
           </label>
-        </div>
-        <label className="flex flex-col gap-1 text-sm font-medium">
-          Notes
-          <textarea
-            className={`${inputClass} min-h-28 py-3`}
-            value={draft.notes}
-            onChange={(e) => set('notes', e.target.value)}
-          />
-        </label>
-        <button
-          type="submit"
-          disabled={!dirty || update.isPending}
-          className="min-h-12 rounded-xl bg-sky-600 font-semibold text-white disabled:opacity-40"
-        >
-          {update.isPending ? 'Saving…' : 'Save'}
-        </button>
+        </section>
+        <section className={`${card} p-5`}>
+          <label className={label}>
+            Notes
+            <textarea
+              className={`${inputClass} min-h-28 py-3`}
+              value={draft.notes}
+              onChange={(e) => set('notes', e.target.value)}
+            />
+          </label>
+        </section>
       </form>
       <Dependencies task={task} />
       <History taskId={task.id} />
-      <button
-        type="button"
-        onClick={del}
-        className="min-h-12 rounded-xl border border-red-300 font-semibold text-red-600 dark:border-red-900"
+      {/* Save floats above the tab bar once something changed, within thumb reach. */}
+      <div
+        className={`fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-xl justify-center px-4 transition ${dirty || update.isPending ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-4 opacity-0'}`}
       >
-        Delete task
-      </button>
+        <button
+          type="submit"
+          form="task-form"
+          disabled={!dirty || update.isPending}
+          className={`${button('primary')} w-full shadow-float`}
+        >
+          {update.isPending ? 'Saving…' : 'Save'}
+        </button>
+      </div>
     </div>
   )
 }
@@ -246,27 +247,31 @@ function Dependencies({ task }: { task: Task }) {
   }
 
   return (
-    <section aria-labelledby="deps" className="flex flex-col gap-3">
-      <h2 id="deps" className="font-semibold">
+    <section aria-labelledby="deps" className={`${card} flex flex-col gap-3 p-5`}>
+      <h2 id="deps" className={sectionTitle}>
         Waits on
       </h2>
-      {task.depends_on.length === 0 && <p className="text-sm text-zinc-500">Nothing. This task can start any time.</p>}
+      {task.depends_on.length === 0 && <p className="text-sm text-muted">Nothing. This task can start any time.</p>}
       <ul className="flex flex-col gap-2">
         {task.depends_on.map((depId) => {
           const dep = byId.get(depId)
           return (
-            <li key={depId} className="flex min-h-11 items-center gap-2 rounded-xl bg-zinc-100 px-3 dark:bg-zinc-900">
-              <span aria-hidden="true">{task.blocked_by.includes(depId) ? '⛓' : '✓'}</span>
+            <li key={depId} className="flex min-h-11 items-center gap-2 rounded-2xl bg-surface-2 pl-3">
+              {task.blocked_by.includes(depId) ? (
+                <Icon name="link" className="size-4 shrink-0 text-muted" />
+              ) : (
+                <Icon name="check" className="size-4 shrink-0 text-success" />
+              )}
               <Link to={`/tasks/${depId}`} className="flex-1 truncate">
                 {dep?.title ?? `Task ${depId}`}
               </Link>
               <button
                 type="button"
                 aria-label={`Stop waiting on ${dep?.title ?? `task ${depId}`}`}
-                className="min-h-11 min-w-11"
+                className="flex min-h-11 min-w-11 items-center justify-center text-muted"
                 onClick={() => void run(depId, false)}
               >
-                ✕
+                <Icon name="close" className="size-4" />
               </button>
             </li>
           )
@@ -286,7 +291,7 @@ function Dependencies({ task }: { task: Task }) {
             <li key={t.id}>
               <button
                 type="button"
-                className="min-h-11 w-full truncate rounded-xl px-3 text-left hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                className="min-h-11 w-full truncate rounded-2xl px-3 text-left hover:bg-surface-2 active:bg-surface-2"
                 onClick={() => void run(t.id, true)}
               >
                 + {t.title}
@@ -320,15 +325,15 @@ function describe(event: TaskEvent): string {
 function History({ taskId }: { taskId: number }) {
   const history = useTaskHistory(taskId)
   return (
-    <section aria-labelledby="history" className="flex flex-col gap-2">
-      <h2 id="history" className="font-semibold">
+    <section aria-labelledby="history" className="flex flex-col gap-3 px-1 pb-20">
+      <h2 id="history" className={sectionTitle}>
         History
       </h2>
-      <ol className="flex flex-col gap-1 text-sm">
+      <ol className="flex flex-col gap-2 border-l border-line pl-4 text-sm">
         {history.data?.map((event) => (
           <li key={event.id} className="flex justify-between gap-4">
             <span>{describe(event)}</span>
-            <time dateTime={event.occurred_at} className="text-zinc-500">
+            <time dateTime={event.occurred_at} className="text-muted">
               {dateTimeLabel(event.occurred_at)}
             </time>
           </li>

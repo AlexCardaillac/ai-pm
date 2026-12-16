@@ -1,9 +1,13 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams } from 'react-router'
 
 import { useOnline } from '../../shell/online.ts'
+import { Icon } from '../../ui/Icon.tsx'
+import { PageHeader } from '../../ui/PageHeader.tsx'
+import { button } from '../../ui/styles.ts'
 import { ApprovalCard, AssistantBubble, RichText, ToolChips, UserBubble } from './parts.tsx'
 import { createThread, resumeRun, sendMessage, useThread } from './queries.ts'
+import { Starters } from './Starters.tsx'
 import type { Decision } from './types.ts'
 import { useChatRun } from './useChatRun.ts'
 
@@ -21,6 +25,7 @@ export default function ChatThread() {
   const online = useOnline()
   const navigate = useNavigate()
   const end = useRef<HTMLDivElement>(null)
+  const input = useRef<HTMLInputElement>(null)
 
   const data = thread.data
   const messages = data?.messages ?? []
@@ -70,23 +75,22 @@ export default function ChatThread() {
 
   return (
     <div className="flex flex-col gap-4 py-4">
-      <header className="flex items-center gap-3">
-        <Link to="/chat" className="min-h-11 content-center text-sm text-sky-600">
-          ← Chats
-        </Link>
-        <h1 className="flex-1 truncate text-lg font-bold">{data?.thread.title ?? 'New chat'}</h1>
-      </header>
+      <PageHeader compact back={{ to: '/chat', label: 'Chats' }} title={data?.thread.title ?? 'New chat'} />
 
       {thread.isError && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           Couldn't load this chat. {thread.error.message}
         </p>
       )}
       {!id && messages.length === 0 && !run && (
-        <p className="py-8 text-center text-zinc-500">
-          Ask about your tasks: "What should I do first today?", "Add a task to reply to the reviewers by
-          Friday". Tap Plan for planning questions.
-        </p>
+        <Starters
+          disabled={!online || busy}
+          onSend={(message, planned) => void send(message, planned)}
+          onFill={(message) => {
+            setText(message)
+            input.current?.focus()
+          }}
+        />
       )}
 
       <ol aria-label="Messages" className="flex flex-col gap-3">
@@ -114,7 +118,7 @@ export default function ChatThread() {
               </p>
             ) : (
               run.status === 'streaming' && (
-                <p aria-label="Thinking" className="animate-pulse text-zinc-400">
+                <p aria-label="Thinking" className="animate-pulse text-muted">
                   •••
                 </p>
               )
@@ -124,13 +128,13 @@ export default function ChatThread() {
       </ol>
 
       {serverRunning && (
-        <p role="status" className="animate-pulse text-sm text-zinc-500">
+        <p role="status" className="animate-pulse text-sm text-muted">
           Still working on your last message…
         </p>
       )}
       {pending && <ApprovalCard actions={pending} busy={busy} onDecide={decide} />}
       {run?.status === 'error' && run.error && (
-        <div role="alert" className="flex flex-col gap-2 rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">
+        <div role="alert" className="flex flex-col gap-3 rounded-3xl bg-danger-soft p-4 text-sm text-danger">
           <p>{run.error.message}</p>
           <div className="flex gap-2">
             {run.userText && run.error.code !== 'approval_pending' && (
@@ -138,19 +142,19 @@ export default function ChatThread() {
                 type="button"
                 disabled={!online}
                 onClick={() => run.userText && void send(run.userText, false)}
-                className="min-h-11 rounded-lg bg-red-600 px-4 font-semibold text-white disabled:opacity-40"
+                className={`${button('primary', { small: true })} bg-danger text-on-accent`}
               >
                 Retry
               </button>
             )}
-            <button type="button" onClick={clear} className="min-h-11 px-3 font-semibold">
+            <button type="button" onClick={clear} className={button('ghost', { small: true })}>
               Dismiss
             </button>
           </div>
         </div>
       )}
       {run?.status === 'disconnected' && (
-        <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">
+        <p role="status" className="rounded-3xl bg-surface-2 p-4 text-sm">
           Connection lost. The assistant finishes on the server; this chat updates when you're back online.
         </p>
       )}
@@ -158,21 +162,22 @@ export default function ChatThread() {
 
       <form
         onSubmit={submit}
-        className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 mx-auto flex max-w-xl flex-col gap-2 border-t border-zinc-200 bg-zinc-50/95 px-4 py-2 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/95"
+        className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 mx-auto max-w-xl bg-linear-to-t from-canvas from-70% to-transparent px-4 pt-4 pb-2"
       >
-        <div className="flex gap-2">
+        <div className="flex items-center gap-1 rounded-full bg-surface p-1.5 shadow-float">
           <button
             type="button"
             aria-pressed={plan}
             onClick={() => setPlan((current) => !current)}
             title="Use the planning model for this message"
-            className={`min-h-12 rounded-xl border px-3 text-sm font-semibold ${
-              plan ? 'border-sky-600 bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300' : 'border-zinc-300 dark:border-zinc-700'
+            className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold transition ${
+              plan ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted'
             }`}
           >
             Plan
           </button>
           <input
+            ref={input}
             aria-label="Message"
             placeholder={online ? 'Ask about your tasks…' : 'Offline: chat needs a connection'}
             enterKeyHint="send"
@@ -181,14 +186,15 @@ export default function ChatThread() {
             disabled={!online}
             value={text}
             onChange={(event) => setText(event.target.value)}
-            className="min-h-12 min-w-0 flex-1 rounded-xl border border-zinc-300 bg-white px-4 text-base dark:border-zinc-700 dark:bg-zinc-900"
+            className="min-h-11 min-w-0 flex-1 bg-transparent px-2 text-base placeholder:text-muted focus:outline-none"
           />
           <button
             type="submit"
+            aria-label="Send"
             disabled={!canSend}
-            className="min-h-12 rounded-xl bg-sky-600 px-4 font-semibold text-white disabled:opacity-40"
+            className="flex size-11 shrink-0 items-center justify-center rounded-full bg-ink text-canvas transition active:scale-95 disabled:opacity-30"
           >
-            Send
+            <Icon name="arrowUp" className="size-5" />
           </button>
         </div>
       </form>

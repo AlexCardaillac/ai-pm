@@ -1,12 +1,88 @@
 @import 'tailwindcss';
+/* Display serif for screen titles and big prompts; bundled (CSP font-src 'self'), latin only. */
+@import '@fontsource/instrument-serif/latin-400.css';
 
+/*
+ * Design tokens. Colours from the warm "Chat Room" palette, as light-dark(light, dark) pairs;
+ * screens use the semantic names (bg-canvas, text-muted, bg-accent...) and never raw colours, so the
+ * dark theme needs no dark: classes. Text pairs are checked for 4.5:1 contrast.
+ */
 :root {
+  /* light-dark(light, dark) picks by color-scheme: the system's, unless the owner chose a theme
+     in Settings (data-theme on <html>, set by public/theme.js and src/shell/theme.ts). */
   color-scheme: light dark;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   -webkit-tap-highlight-color: transparent;
+
+  --canvas: light-dark(#fdf6f5, #15110f);
+  --surface: light-dark(#ffffff, #221c19);
+  --surface-2: light-dark(#f6ece9, #2b2420);
+  --line: light-dark(#eee1dd, #362d28);
+  --ink: light-dark(#1c1714, #f5ece8);
+  --muted: light-dark(#6e6258, #b0a397);
+  /* Text and fills with white text. The brighter coral is for small accents (dots). */
+  --accent: light-dark(#c23c1d, #f2714f);
+  --coral: light-dark(#d84626, #f2714f);
+  --on-accent: light-dark(#ffffff, #1a0e09);
+  --accent-soft: light-dark(#fbe6df, #3b231b);
+  --danger: light-dark(#b11506, #ff8a7a);
+  --danger-soft: light-dark(#fde7e3, #3f1d18);
+  --success: light-dark(#4e7434, #a9c77e);
+  --success-soft: light-dark(#e8efd9, #26301c);
+  --shadow-color: light-dark(rgb(60 30 20), rgb(0 0 0));
+
+  /* Project tiles: background and initial. */
+  --tile-rose: light-dark(#f6deda, #4a2b27);
+  --tile-rose-ink: light-dark(#8a3f37, #f2c9c2);
+  --tile-olive: light-dark(#e8ead3, #34361e);
+  --tile-olive-ink: light-dark(#5c6122, #d8dca8);
+  --tile-taupe: light-dark(#ede5dd, #3a3029);
+  --tile-taupe-ink: light-dark(#6a5848, #e3d6c9);
+  --tile-mauve: light-dark(#efdfe8, #3d2836);
+  --tile-mauve-ink: light-dark(#77506a, #ebc8dd);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-coral: var(--coral);
+  --color-on-accent: var(--on-accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-tile-rose: var(--tile-rose);
+  --color-tile-rose-ink: var(--tile-rose-ink);
+  --color-tile-olive: var(--tile-olive);
+  --color-tile-olive-ink: var(--tile-olive-ink);
+  --color-tile-taupe: var(--tile-taupe);
+  --color-tile-taupe-ink: var(--tile-taupe-ink);
+  --color-tile-mauve: var(--tile-mauve);
+  --color-tile-mauve-ink: var(--tile-mauve-ink);
+
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Instrument Serif', ui-serif, Georgia, serif;
+
+  --shadow-card:
+    0 1px 2px color-mix(in srgb, var(--shadow-color) 4%, transparent),
+    0 6px 20px color-mix(in srgb, var(--shadow-color) 6%, transparent);
+  --shadow-float: 0 8px 28px color-mix(in srgb, var(--shadow-color) 18%, transparent);
 }
 
 body {
-  @apply bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100;
+  @apply bg-canvas font-sans text-ink;
   overscroll-behavior-y: none;
 }

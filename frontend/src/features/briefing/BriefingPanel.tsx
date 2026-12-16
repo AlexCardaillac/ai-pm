@@ -4,10 +4,11 @@ import { useState } from 'react'
 import { api, unwrap } from '../../api/client.ts'
 import { hhmm } from '../../shell/notifications.ts'
 import { useToast } from '../../shell/useToast.ts'
+import { button as buttonClass, field } from '../../ui/styles.ts'
 import { briefingKeys, useBriefingSettings } from './briefing.ts'
 
-const button = 'min-h-12 rounded-xl border border-zinc-300 px-4 text-sm font-semibold disabled:opacity-50 dark:border-zinc-700'
-const primary = 'min-h-12 rounded-xl bg-sky-600 px-4 text-sm font-semibold text-white disabled:opacity-50'
+const button = buttonClass('secondary', { small: true })
+const primary = buttonClass('primary', { small: true })
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : 'Something went wrong.'
@@ -18,15 +19,15 @@ export function BriefingPanel() {
   const settings = useBriefingSettings()
   return (
     <section aria-labelledby="briefing-settings-heading" className="flex flex-col gap-3 text-sm">
-      <h2 id="briefing-settings-heading" className="font-semibold">
+      <h2 id="briefing-settings-heading" className="font-display text-2xl font-normal">
         Morning briefing
       </h2>
-      <p className="text-zinc-500">
+      <p className="text-muted">
         Monday to Friday, a short summary of your day as a push and a card on Today. If the
         server was off at that time, it is still sent until 11:00. Switch it off under
         Notifications.
       </p>
-      {settings.isError && <p className="text-red-600">Couldn't load the briefing time. {settings.error.message}</p>}
+      {settings.isError && <p className="text-danger">Couldn't load the briefing time. {settings.error.message}</p>}
       {settings.data && <TimeForm key={settings.data.time} saved={hhmm(settings.data.time)} />}
       <SendNow />
     </section>
@@ -64,7 +65,7 @@ function TimeForm({ saved }: { saved: string }) {
           max="10:30"
           value={value}
           onChange={(event) => setValue(event.target.value)}
-          className="min-h-11 rounded-lg border border-zinc-300 px-2 dark:border-zinc-700 dark:bg-zinc-900"
+          className={`${field} w-auto px-3`}
         />
       </label>
       {value !== saved && (
@@ -72,7 +73,7 @@ function TimeForm({ saved }: { saved: string }) {
           Save briefing time
         </button>
       )}
-      {!valid && <p className="text-red-600">Pick a time between 05:00 and 10:30.</p>}
+      {!valid && <p className="text-danger">Pick a time between 05:00 and 10:30.</p>}
     </div>
   )
 }

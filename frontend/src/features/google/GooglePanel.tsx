@@ -5,6 +5,7 @@ import { useSearchParams } from 'react-router'
 import { ApiError, api, unwrap } from '../../api/client.ts'
 import { hhmm } from '../../shell/notifications.ts'
 import { useToast } from '../../shell/useToast.ts'
+import { button as buttonClass, field } from '../../ui/styles.ts'
 import {
   type GoogleStatus,
   STATUS_TEXT,
@@ -19,9 +20,9 @@ import {
   useWorkingHours,
 } from './google.ts'
 
-const button = 'min-h-12 rounded-xl border border-zinc-300 px-4 text-sm font-semibold disabled:opacity-50 dark:border-zinc-700'
-const primary = 'min-h-12 rounded-xl bg-sky-600 px-4 text-sm font-semibold text-white disabled:opacity-50'
-const timeInput = 'min-h-11 rounded-lg border border-zinc-300 px-2 dark:border-zinc-700 dark:bg-zinc-900'
+const button = buttonClass('secondary', { small: true })
+const primary = buttonClass('primary', { small: true })
+const timeInput = `${field} w-auto px-3`
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : 'Something went wrong.'
@@ -33,10 +34,10 @@ export function GooglePanel() {
   useOutcomeToast()
   return (
     <section aria-labelledby="google-heading" className="flex flex-col gap-4 text-sm">
-      <h2 id="google-heading" className="font-semibold">
+      <h2 id="google-heading" className="font-display text-2xl font-normal">
         Google Calendar
       </h2>
-      {status.isError && <p className="text-red-600">Couldn't load the Google status. {status.error.message}</p>}
+      {status.isError && <p className="text-danger">Couldn't load the Google status. {status.error.message}</p>}
       {status.data && <Connection status={status.data} />}
       <WorkingHoursSection />
     </section>
@@ -102,17 +103,17 @@ function Connection({ status }: { status: GoogleStatus }) {
         Status: <strong data-testid="google-status">{STATUS_TEXT[status.status]}</strong>
       </p>
       {status.status === 'not_configured' && (
-        <p className="text-zinc-500">
+        <p className="text-muted">
           Add GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and TOKEN_ENCRYPTION_KEY to the server's .env.
         </p>
       )}
       {status.error && (
-        <p role="alert" className="rounded-xl bg-amber-50 p-3 text-amber-900 dark:bg-amber-950 dark:text-amber-100">
+        <p role="alert" className="rounded-2xl bg-accent-soft p-3">
           {status.error}
         </p>
       )}
       {status.status !== 'not_configured' && (
-        <p className="text-zinc-500">
+        <p className="text-muted">
           The assistant can read your calendar, find free time and book events you approve. It
           can't read or send email.
         </p>
@@ -135,7 +136,7 @@ function Connection({ status }: { status: GoogleStatus }) {
 
 function WorkingHoursSection() {
   const hours = useWorkingHours()
-  if (hours.isError) return <p className="text-red-600">Couldn't load working hours. {hours.error.message}</p>
+  if (hours.isError) return <p className="text-danger">Couldn't load working hours. {hours.error.message}</p>
   if (!hours.data) return null
   // Keyed by the saved value, so saving resets the form to what the server kept.
   return <WorkingHoursForm key={JSON.stringify(hours.data)} saved={hours.data} />
@@ -167,8 +168,8 @@ function WorkingHoursForm({ saved }: { saved: WorkingHours }) {
   }
 
   return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="mb-1 font-semibold">Working hours</legend>
+    <fieldset className="flex flex-col gap-2 border-t border-line pt-4">
+      <legend className="float-left mb-1 font-semibold">Working hours</legend>
       <div className="flex items-center gap-2">
         <label className="flex items-center gap-2">
           From
@@ -200,8 +201,8 @@ function WorkingHoursForm({ saved }: { saved: WorkingHours }) {
               type="button"
               aria-pressed={on}
               onClick={() => setDays(toggleDay(days, day))}
-              className={`min-h-11 min-w-11 rounded-lg border px-2 font-semibold ${
-                on ? 'border-sky-600 bg-sky-600 text-white' : 'border-zinc-300 dark:border-zinc-700'
+              className={`min-h-11 min-w-11 rounded-full border px-2 font-semibold ${
+                on ? 'border-ink bg-ink text-canvas' : 'border-line text-muted'
               }`}
             >
               {label}
@@ -209,7 +210,7 @@ function WorkingHoursForm({ saved }: { saved: WorkingHours }) {
           )
         })}
       </div>
-      <p className="text-zinc-500">
+      <p className="text-muted">
         The assistant offers free slots only in these hours, outside quiet hours.
       </p>
       {dirty && (
@@ -217,7 +218,7 @@ function WorkingHoursForm({ saved }: { saved: WorkingHours }) {
           Save working hours
         </button>
       )}
-      {dirty && !valid && <p className="text-red-600">Pick at least one day, and end after the start.</p>}
+      {dirty && !valid && <p className="text-danger">Pick at least one day, and end after the start.</p>}
     </fieldset>
   )
 }
