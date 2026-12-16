@@ -9,8 +9,10 @@ import { VitePWA } from 'vite-plugin-pwa'
 const packageVersion = (
   JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf-8')) as { version: string }
 ).version
-// Release images are built with APP_VERSION set to the git tag (v1.2.3); Settings shows it.
-const version = process.env.APP_VERSION?.trim().replace(/^v/, '') || packageVersion
+// Release images are built with APP_VERSION set to the git tag (v1.2.3). Without it the build
+// uses package.json's version, the same dev version as the API (backend/app/__init__.py).
+const release = process.env.APP_VERSION?.trim().replace(/^v/, '') ?? ''
+const version = release || packageVersion
 
 // In docker-compose.dev.yml the API is reachable as http://api:8000.
 const apiTarget = process.env.VITE_API_PROXY ?? 'http://127.0.0.1:8000'
@@ -24,7 +26,7 @@ const CANVAS = '#fdf6f5'
 
 // https://vite.dev/config/
 export default defineConfig({
-  define: { __APP_VERSION__: JSON.stringify(version) },
+  define: { __APP_VERSION__: JSON.stringify(version), __APP_RELEASE__: JSON.stringify(release !== '') },
   plugins: [
     react(),
     tailwindcss(),

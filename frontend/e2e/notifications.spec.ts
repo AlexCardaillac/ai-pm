@@ -81,3 +81,9 @@ test('Enable push says what is missing on the server', async ({ page }) => {
   await page.getByRole('button', { name: 'Enable push' }).click()
   await expect(page.getByRole('alert')).toContainText("Push isn't set up")
 })
+
+test("Settings shows the API's version, marked dev outside a release", async ({ page }) => {
+  const health = (await (await page.request.get('/api/health')).json()) as { version: string }
+  await page.goto('/settings')
+  await expect(page.getByTestId('app-version')).toHaveText(`AI PM ${health.version} (dev)`)
+})

@@ -7,10 +7,12 @@ import { button, card } from '../ui/styles.ts'
 import { NotificationHistory } from './NotificationHistory.tsx'
 import { NotificationSettings } from './NotificationSettings.tsx'
 import { useEnabledFeatures } from './enabledFeatures.ts'
+import { useServerVersion, versionLabel } from './version.ts'
 
 /** Shell settings: notifications, the features' panels (chat usage, Google, briefing), install help, log out. */
 export default function Settings() {
   const navigate = useNavigate()
+  const serverVersion = useServerVersion()
   const queryClient = useQueryClient()
   const panels = useEnabledFeatures().flatMap((feature) =>
     feature.settingsPanel ? [{ name: feature.name, Panel: feature.settingsPanel }] : [],
@@ -46,7 +48,9 @@ export default function Settings() {
       <button type="button" onClick={logOut} className={button('secondary')}>
         Log out
       </button>
-      <p className="text-center text-xs text-muted">AI PM {__APP_VERSION__}</p>
+      <p data-testid="app-version" className="text-center text-xs text-muted">
+        {versionLabel({ server: serverVersion, app: __APP_VERSION__, release: __APP_RELEASE__ })}
+      </p>
     </div>
   )
 }
