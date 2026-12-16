@@ -87,3 +87,22 @@ test("Settings shows the API's version, marked dev outside a release", async ({ 
   await page.goto('/settings')
   await expect(page.getByTestId('app-version')).toHaveText(`AI PM ${health.version} (dev)`)
 })
+
+test('the theme chosen in Settings applies at once and survives a reload', async ({ page }) => {
+  const canvas = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+  await page.goto('/settings')
+  const light = await canvas() // the e2e browser's system scheme is light
+
+  await page.getByText('Dark', { exact: true }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  expect(await canvas()).toBe('rgb(21, 17, 15)')
+
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await expect(page.getByRole('radio', { name: 'Dark' })).toBeChecked()
+  expect(await canvas()).toBe('rgb(21, 17, 15)')
+
+  await page.getByText('System', { exact: true }).click()
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme')
+  expect(await canvas()).toBe(light)
+})

@@ -789,7 +789,8 @@ def main() -> int:
     failing = False
     for run in runs:
         passed, total = run.rate()
-        missing = f", {len(run.errors())} errors, {len(run.not_run)} not run"
+        errors = len(run.errors())
+        missing = f", {errors} error{'' if errors == 1 else 's'}, {len(run.not_run)} not run"
         print(f"  {run.model}: {percent(passed, total)}{missing if not run.complete else ''}")
         failing |= passed < args.min_pass * total or not run.complete
     return 1 if failing else 0

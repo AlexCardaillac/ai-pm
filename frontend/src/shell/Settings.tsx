@@ -6,10 +6,11 @@ import { PageHeader } from '../ui/PageHeader.tsx'
 import { button, card } from '../ui/styles.ts'
 import { NotificationHistory } from './NotificationHistory.tsx'
 import { NotificationSettings } from './NotificationSettings.tsx'
+import { ThemeSettings } from './ThemeSettings.tsx'
 import { useEnabledFeatures } from './enabledFeatures.ts'
 import { useServerVersion, versionLabel } from './version.ts'
 
-/** Shell settings: notifications, the features' panels (chat usage, Google, briefing), install help, log out. */
+/** Shell settings: notifications, appearance, the features' panels (chat usage, Google, briefing), install help, log out. */
 export default function Settings() {
   const navigate = useNavigate()
   const serverVersion = useServerVersion()
@@ -31,6 +32,9 @@ export default function Settings() {
       <PageHeader title="Settings" />
       <div className={`${card} p-5`}>
         <NotificationSettings />
+      </div>
+      <div className={`${card} p-5`}>
+        <ThemeSettings />
       </div>
       {panels.map(({ name, Panel }) => (
         <section key={name} className={`${card} p-5`}>
