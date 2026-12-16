@@ -1,7 +1,9 @@
 # Backend image, shared by the api, worker and migrate services.
 # Targets: `dev` (dev dependencies, source bind-mounted, --reload) and `prod` (source baked in).
 
-FROM python:3.14-slim-trixie AS base
+# Base images from AWS's mirror of the Docker official images (same tags): no Docker Hub
+# rate limits, which have failed CI's anonymous pulls.
+FROM public.ecr.aws/docker/library/python:3.14-slim-trixie AS base
 COPY --from=ghcr.io/astral-sh/uv:0.13.12 /uv /uvx /bin/
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
     UV_COMPILE_BYTECODE=1 \
