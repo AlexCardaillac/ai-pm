@@ -31,7 +31,8 @@ x-backend: &backend
 
 services:
   db:
-    image: postgres:19-trixie
+    # AWS mirror of the Docker official image (same tag): no Docker Hub rate limits.
+    image: public.ecr.aws/docker/library/postgres:19-trixie
     restart: unless-stopped
     logging: *logging
     environment:
