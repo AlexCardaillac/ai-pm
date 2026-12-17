@@ -1,6 +1,7 @@
 // Chat against the e2e API's keyword fake model (scripts/e2e_server.py, AGENT_FAKE_MODEL):
-// "add <title>" adds a task, "delete <words>" finds one and asks to delete it, anything else
-// suggests next tasks. No real model is called.
+// "add <title>" adds a task ("add <title> to project <name>" puts it in a project), "delete
+// <words>" finds one and asks to delete it, anything else suggests next tasks. No real model
+// is called.
 import { type Page, expect, test } from '@playwright/test'
 
 import { row, unique } from './helpers.ts'
@@ -156,14 +157,14 @@ test('deleting a chat from its screen asks first, and removes its approval', asy
 
   // Dismissing the question keeps the chat.
   page.once('dialog', (dialog) => void dialog.dismiss())
-  await page.getByRole('button', { name: 'Delete chat' }).click()
+  await page.getByRole('button', { name: 'Delete chat', exact: true }).click()
   await expect(page.getByRole('heading', { name: heading })).toBeVisible()
 
   page.once('dialog', (dialog) => {
     expect(dialog.message()).toContain("This can't be undone")
     void dialog.accept()
   })
-  await page.getByRole('button', { name: 'Delete chat' }).click()
+  await page.getByRole('button', { name: 'Delete chat', exact: true }).click()
   await expect(page).toHaveURL(/\/chat$/)
   await expect(chatRow(page, heading)).toHaveCount(0)
   const approvals = (await (await page.request.get('/api/approvals')).json()) as { thread_title: string }[]
@@ -262,4 +263,38 @@ test('a chat opens scrolled to the bottom and follows new messages', async ({ pa
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
   await sayAndWait(page, `${title} turn 5`)
   await expect.poll(() => atBottom(page)).toBe(true)
+})
+
+test("a task chip shows the task's project and opens a preview of it", async ({ page }) => {
+  const title = unique('Preview me')
+  const project = unique('Chat project')
+  await newChat(page)
+  await say(page, `add ${title} to project ${project}`)
+  const chip = page.locator('[data-tool="add_task"][data-state="ok"]')
+  await expect(chip).toContainText(title)
+  await expect(chip).toContainText(project)
+
+  // Tap: a sheet over the chat with the task's details.
+  await chip.getByRole('button').click()
+  const sheet = page.getByRole('dialog', { name: title })
+  await expect(sheet).toBeVisible()
+  await expect(sheet.getByRole('list', { name: 'Details' })).toContainText(project)
+  await expect(sheet).toContainText('To do')
+  await expect(sheet).toContainText('Medium priority')
+  await page.keyboard.press('Escape')
+  await expect(sheet).toHaveCount(0)
+
+  // Tapping the dimmed chat closes it too; "Open task" goes to the task's screen.
+  await chip.getByRole('button').click()
+  await page.getByRole('button', { name: 'Close', exact: true }).click({ position: { x: 20, y: 20 } })
+  await expect(sheet).toHaveCount(0)
+  await chip.getByRole('button').click()
+  await sheet.getByRole('link', { name: 'Open task' }).click()
+  await expect(page).toHaveURL(/\/tasks\/\d+$/)
+  await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue(title)
+
+  // Tidy away the task (Up next shows only 10).
+  const taskId = new URL(page.url()).pathname.split('/').at(-1)
+  const origin = new URL(page.url()).origin
+  expect((await page.request.delete(`/api/tasks/${taskId}`, { headers: { Origin: origin } })).ok()).toBe(true)
 })

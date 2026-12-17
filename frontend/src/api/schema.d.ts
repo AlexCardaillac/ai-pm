@@ -1315,6 +1315,7 @@ export interface components {
             ok: boolean | null;
             /** Summary */
             summary: string | null;
+            task?: components["schemas"]["ToolTaskRef"] | null;
         };
         /** ToolEndData */
         ToolEndData: {
@@ -1326,6 +1327,7 @@ export interface components {
             ok: boolean;
             /** Summary */
             summary: string;
+            task?: components["schemas"]["ToolTaskRef"] | null;
         };
         /** ToolEndEvent */
         ToolEndEvent: {
@@ -1355,6 +1357,16 @@ export interface components {
              * @enum {string}
              */
             event: "tool_start";
+        };
+        /**
+         * ToolTaskRef
+         * @description The task a tool returned, when its result is one task (added, changed, done...).
+         */
+        ToolTaskRef: {
+            /** Id */
+            id: number;
+            /** Project */
+            project: string | null;
         };
         /** UsageOut */
         UsageOut: {

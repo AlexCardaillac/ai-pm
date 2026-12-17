@@ -12,6 +12,7 @@ import { ApprovalCard, AssistantBubble, RichText, ToolChips, UserBubble } from '
 import { createThread, resumeRun, sendMessage, useDeleteThread, useRenameThread, useThread } from './queries.ts'
 import { RenameForm } from './RenameForm.tsx'
 import { Starters } from './Starters.tsx'
+import { TaskPreview } from './TaskPreview.tsx'
 import type { Decision } from './types.ts'
 import { useChatRun } from './useChatRun.ts'
 
@@ -27,6 +28,8 @@ export default function ChatThread() {
   // more, it contains the run, and the live bubbles step aside (nothing shows twice).
   const [baseline, setBaseline] = useState(0)
   const [renaming, setRenaming] = useState(false)
+  // The task a tapped tool chip opened in the preview sheet.
+  const [previewTask, setPreviewTask] = useState<number | null>(null)
   const rename = useRenameThread()
   const remove = useDeleteThread()
   const toast = useToast()
@@ -165,7 +168,7 @@ export default function ChatThread() {
             <UserBubble key={message.id}>{message.text}</UserBubble>
           ) : (
             <AssistantBubble key={message.id}>
-              <ToolChips tools={message.tools} />
+              <ToolChips tools={message.tools} onOpenTask={setPreviewTask} />
               {message.text && (
                 <p className="whitespace-pre-wrap">
                   <RichText text={message.text} />
@@ -177,7 +180,7 @@ export default function ChatThread() {
         {live && run.userText && <UserBubble>{run.userText}</UserBubble>}
         {live && (run.tools.length > 0 || run.text || run.status === 'streaming') && (
           <AssistantBubble>
-            <ToolChips tools={run.tools} />
+            <ToolChips tools={run.tools} onOpenTask={setPreviewTask} />
             {run.text ? (
               <p className="whitespace-pre-wrap">
                 <RichText text={run.text} />
@@ -224,6 +227,8 @@ export default function ChatThread() {
           Connection lost. The assistant finishes on the server; this chat updates when you're back online.
         </p>
       )}
+
+      {previewTask !== null && <TaskPreview taskId={previewTask} onClose={() => setPreviewTask(null)} />}
 
       <form
         onSubmit={submit}

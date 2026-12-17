@@ -2,8 +2,14 @@
 
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolMessage
 
+from app.features.chat.schemas import ToolTaskRef
 from app.features.chat.service import title_from
-from app.features.chat.stream import StreamTranslator, chat_messages, summarize_tool_result
+from app.features.chat.stream import (
+    StreamTranslator,
+    chat_messages,
+    summarize_tool_result,
+    task_of,
+)
 
 
 def tool_message(text: str, *, status: str = "success") -> ToolMessage:
@@ -22,6 +28,51 @@ def test_tool_summaries() -> None:
         "No task with id 9"
     )
     assert summarize_tool_result(tool_message("plain text")) == "plain text"
+
+
+TASK = '{"id": 7, "title": "Draft intro", "project": "Sonar paper", "status": "todo"}'
+
+
+def test_a_one_task_result_names_the_task_and_its_project() -> None:
+    assert task_of(tool_message(TASK)) == ToolTaskRef(id=7, project="Sonar paper")
+    no_project = '{"id": 8, "title": "Call the bank", "project": null, "status": "done"}'
+    assert task_of(tool_message(no_project)) == ToolTaskRef(id=8, project=None)
+    wrapped = '{"result": {"id": 9, "title": "T", "project": null, "status": "todo"}}'
+    assert task_of(tool_message(wrapped)) == ToolTaskRef(id=9, project=None)
+
+
+def test_other_results_name_no_task() -> None:
+    assert task_of(tool_message('{"result": [' + TASK + "]}")) is None  # a list
+    assert task_of(tool_message('{"id": 3, "title": "Figures"}')) is None  # not a task's shape
+    event = '{"id": "evt1", "title": "Standup", "project": null, "status": "x"}'
+    assert task_of(tool_message(event)) is None  # not an integer id
+    assert (
+        task_of(tool_message('{"id": true, "title": "T", "project": null, "status": "x"}')) is None
+    )
+    assert task_of(tool_message(TASK, status="error")) is None
+    assert task_of(tool_message("plain text")) is None
+
+
+def test_a_task_result_reaches_the_end_event_and_the_history() -> None:
+    translator = StreamTranslator()
+    start = {"event": "tool-started", "tool_call_id": "c1", "tool_name": "add_task", "input": {}}
+    end = {"event": "tool-finished", "tool_call_id": "c1", "output": tool_message(TASK)}
+    events = [e for d in (start, end) for e in translator.translate({"type": "tools", "data": d})]
+    assert events[1].data.model_dump() == {
+        "call_id": "c1",
+        "name": "add_task",
+        "ok": True,
+        "summary": "Draft intro",
+        "task": {"id": 7, "project": "Sonar paper"},
+    }
+
+    history = chat_messages(
+        [
+            AIMessage("", id="a1", tool_calls=[{"name": "add_task", "args": {}, "id": "c1"}]),
+            tool_message(TASK),
+        ]
+    )
+    assert history[0].tools[0].model_dump()["task"] == {"id": 7, "project": "Sonar paper"}
 
 
 def test_only_the_model_nodes_text_becomes_tokens() -> None:
@@ -54,8 +105,8 @@ def test_tool_events_carry_the_name_to_the_end_event() -> None:
     ]
     assert [e.data.model_dump() for e in events] == [
         {"call_id": "c1", "name": "list_tasks", "args": {}},
-        {"call_id": "c1", "name": "list_tasks", "ok": True, "summary": "0 results"},
-        {"call_id": "c2", "name": "", "ok": False, "summary": "boom"},
+        {"call_id": "c1", "name": "list_tasks", "ok": True, "summary": "0 results", "task": None},
+        {"call_id": "c2", "name": "", "ok": False, "summary": "boom", "task": None},
     ]
     assert translator.tools_used == ["list_tasks"]
 
@@ -90,6 +141,7 @@ def test_history_folds_tool_results_into_assistant_messages() -> None:
                     "args": {"task_id": 3},
                     "ok": False,
                     "summary": "User rejected the tool call",
+                    "task": None,
                 }
             ],
         },
@@ -99,7 +151,14 @@ def test_history_folds_tool_results_into_assistant_messages() -> None:
             "role": "assistant",
             "text": "",
             "tools": [
-                {"call_id": "c9", "name": "list_tasks", "args": {}, "ok": None, "summary": None}
+                {
+                    "call_id": "c9",
+                    "name": "list_tasks",
+                    "args": {},
+                    "ok": None,
+                    "summary": None,
+                    "task": None,
+                }
             ],
         },
     ]

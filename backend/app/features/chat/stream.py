@@ -17,6 +17,7 @@ from app.features.chat.schemas import (
     ToolEndEvent,
     ToolStartData,
     ToolStartEvent,
+    ToolTaskRef,
 )
 
 MODEL_NODE = "model"  # create_agent's model node; other nodes (summarization) stay silent
@@ -25,6 +26,36 @@ SUMMARY_LENGTH = 120
 
 def _plural(count: int, word: str) -> str:
     return f"{count} {word}{'' if count == 1 else 's'}"
+
+
+def _result_data(message: ToolMessage) -> Any:
+    """A tool result's JSON, unwrapped from FastMCP's {"result": ...}; None if it isn't JSON."""
+    try:
+        data: Any = json.loads(message.text.strip())
+    except ValueError:
+        return None
+    if isinstance(data, dict) and set(data) == {"result"}:  # pyright: ignore[reportUnknownArgumentType]
+        return data["result"]
+    return data
+
+
+# The keys of the tasks feature's one-task result (tasks.tools.ToolTask). Chat doesn't import
+# tasks: it recognises the shape, so the chip can show the project and open the task.
+_TASK_KEYS = {"id", "title", "project", "status"}
+
+
+def task_of(message: ToolMessage) -> ToolTaskRef | None:
+    """The task in a successful one-task result, or None."""
+    if message.status == "error":
+        return None
+    data = _result_data(message)
+    if not isinstance(data, dict) or not _TASK_KEYS.issubset(data):  # pyright: ignore[reportUnknownArgumentType]
+        return None
+    task_id: object = data["id"]
+    project: object = data["project"]
+    if type(task_id) is not int or not (project is None or isinstance(project, str)):
+        return None
+    return ToolTaskRef(id=task_id, project=project)
 
 
 def summarize_tool_result(message: ToolMessage) -> str:
@@ -92,10 +123,13 @@ class StreamTranslator:
             output = data.get("output")
             if isinstance(output, ToolMessage):
                 ok, summary = output.status != "error", summarize_tool_result(output)
+                task = task_of(output)
             else:
-                ok, summary = True, "Done"
+                ok, summary, task = True, "Done", None
             return [
-                ToolEndEvent(data=ToolEndData(call_id=call_id, name=name, ok=ok, summary=summary))
+                ToolEndEvent(
+                    data=ToolEndData(call_id=call_id, name=name, ok=ok, summary=summary, task=task)
+                )
             ]
         if event == "tool-error":
             summary = str(data.get("error") or "Failed")[:SUMMARY_LENGTH]
@@ -130,6 +164,7 @@ def chat_messages(messages: Sequence[BaseMessage]) -> list[ChatMessageOut]:
                         args=dict(call["args"]),
                         ok=None if result is None else result.status != "error",
                         summary=None if result is None else summarize_tool_result(result),
+                        task=None if result is None else task_of(result),
                     )
                 )
             if message.text or tools:

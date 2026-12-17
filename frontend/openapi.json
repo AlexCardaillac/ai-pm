@@ -1665,6 +1665,16 @@
               }
             ],
             "title": "Summary"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ToolTaskRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -1694,6 +1704,16 @@
           "summary": {
             "title": "Summary",
             "type": "string"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ToolTaskRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -1763,6 +1783,32 @@
           "data"
         ],
         "title": "ToolStartEvent",
+        "type": "object"
+      },
+      "ToolTaskRef": {
+        "description": "The task a tool returned, when its result is one task (added, changed, done...).",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project"
+          }
+        },
+        "required": [
+          "id",
+          "project"
+        ],
+        "title": "ToolTaskRef",
         "type": "object"
       },
       "UsageOut": {

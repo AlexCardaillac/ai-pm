@@ -1,9 +1,10 @@
 // Small pieces shared by the chat screens: message bubbles, tool chips and the approval card.
 import { type ReactNode, useState } from 'react'
 
+import { Icon } from '../../ui/Icon.tsx'
 import { button, field } from '../../ui/styles.ts'
 import { toolLabel } from './run.ts'
-import type { ApprovalAction, Decision } from './types.ts'
+import type { ApprovalAction, Decision, ToolTaskRef } from './types.ts'
 
 /** Assistant replies may use **bold**; everything else is shown as typed. */
 export function RichText({ text }: { text: string }) {
@@ -45,27 +46,57 @@ export interface ChipTool {
   name: string
   ok: boolean | null
   summary: string | null
+  task?: ToolTaskRef | null
 }
 
-export function ToolChips({ tools }: { tools: ChipTool[] }) {
+/**
+ * One chip per tool call. A tool that returned one task (added, changed, done...) shows the
+ * task's project, and, given `onOpenTask`, opens a preview of it when tapped.
+ */
+export function ToolChips({ tools, onOpenTask }: { tools: ChipTool[]; onOpenTask?: (taskId: number) => void }) {
   if (tools.length === 0) return null
   return (
     <ul className="flex flex-wrap gap-1" aria-label="Tools used">
       {tools.map((tool) => {
         const state = tool.ok === null ? 'running' : tool.ok ? 'ok' : 'failed'
         const mark = state === 'running' ? '…' : state === 'ok' ? '✓' : '✗'
+        const task = state === 'ok' ? (tool.task ?? null) : null
+        const content = (
+          <>
+            {toolLabel(tool.name)} {mark}
+            {tool.summary && state !== 'running' && <span className="opacity-70"> · {tool.summary}</span>}
+            {task?.project && (
+              <span data-project className="inline-flex items-center gap-0.5 font-medium text-ink">
+                {' · '}
+                <Icon name="folder" className="size-3.5" />
+                {task.project}
+              </span>
+            )}
+          </>
+        )
+        const colours =
+          state === 'failed' ? 'bg-danger-soft text-danger' : state === 'ok' ? 'bg-surface-2 text-muted' : 'bg-accent-soft text-ink'
         return (
           <li
             key={tool.call_id}
             data-tool={tool.name}
             data-state={state}
             title={tool.summary ?? undefined}
-            className={`rounded-full px-2.5 py-1 text-xs ${
-              state === 'failed' ? 'bg-danger-soft text-danger' : state === 'ok' ? 'bg-surface-2 text-muted' : 'bg-accent-soft text-ink'
-            }`}
+            className={`rounded-full text-xs ${colours}`}
           >
-            {toolLabel(tool.name)} {mark}
-            {tool.summary && state !== 'running' && <span className="opacity-70"> · {tool.summary}</span>}
+            {task && onOpenTask ? (
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                onClick={() => onOpenTask(task.id)}
+                className="inline-flex min-h-8 items-center gap-0.5 rounded-full px-2.5 py-1 text-left active:bg-line"
+              >
+                <span>{content}</span>
+                <Icon name="forward" className="size-3.5 shrink-0" />
+              </button>
+            ) : (
+              <span className="inline-block px-2.5 py-1">{content}</span>
+            )}
           </li>
         )
       })}

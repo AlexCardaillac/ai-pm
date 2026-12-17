@@ -24,14 +24,31 @@ describe('applyEvent', () => {
       { event: 'tool_end', data: { call_id: 'a', name: 'list_tasks', ok: true, summary: '2 results' } },
     ])
     expect(run.tools).toEqual([
-      { call_id: 'a', name: 'list_tasks', ok: true, summary: '2 results' },
-      { call_id: 'b', name: 'add_task', ok: null, summary: null },
+      { call_id: 'a', name: 'list_tasks', ok: true, summary: '2 results', task: null },
+      { call_id: 'b', name: 'add_task', ok: null, summary: null, task: null },
     ])
     const failed = applyEvent(run, {
       event: 'tool_end',
       data: { call_id: 'b', name: '', ok: false, summary: 'No such project' },
     })
-    expect(failed.tools[1]).toEqual({ call_id: 'b', name: 'add_task', ok: false, summary: 'No such project' })
+    expect(failed.tools[1]).toEqual({
+      call_id: 'b',
+      name: 'add_task',
+      ok: false,
+      summary: 'No such project',
+      task: null,
+    })
+  })
+
+  it('keeps the task a tool returned, for the chip', () => {
+    const run = play([
+      { event: 'tool_start', data: { call_id: 'a', name: 'add_task', args: {} } },
+      {
+        event: 'tool_end',
+        data: { call_id: 'a', name: 'add_task', ok: true, summary: 'Draft intro', task: { id: 7, project: 'Sonar paper' } },
+      },
+    ])
+    expect(run.tools[0]?.task).toEqual({ id: 7, project: 'Sonar paper' })
   })
 
   it('keeps the approval when done follows it', () => {
