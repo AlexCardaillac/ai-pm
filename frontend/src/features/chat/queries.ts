@@ -1,5 +1,5 @@
 // Server state for chat (TanStack Query). Every key starts with "chat".
-import { type QueryClient, useQuery } from '@tanstack/react-query'
+import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { api, unwrap } from '../../api/client.ts'
 import type { Decision } from './types.ts'
@@ -12,13 +12,18 @@ export const chatKeys = {
   usage: ['chat', 'usage'] as const,
 }
 
-/** While a run continues on the server (the stream was lost), poll until it ends. */
+/**
+ * While a run continues on the server (the stream was lost), or a title is being written after
+ * a chat's first answer, poll until it ends.
+ */
 const RUNNING_POLL_MS = 2_000
 
 export function useThreads() {
   return useQuery({
     queryKey: chatKeys.threads,
     queryFn: () => unwrap(api.GET('/api/chat/threads')),
+    refetchInterval: (query) =>
+      query.state.data?.some((thread) => thread.running || thread.titling) ? RUNNING_POLL_MS : false,
   })
 }
 
@@ -28,7 +33,35 @@ export function useThread(id: string | null) {
     queryFn: () =>
       unwrap(api.GET('/api/chat/threads/{thread_id}/messages', { params: { path: { thread_id: id ?? '' } } })),
     enabled: id !== null,
-    refetchInterval: (query) => (query.state.data?.thread.running ? RUNNING_POLL_MS : false),
+    refetchInterval: (query) => {
+      const thread = query.state.data?.thread
+      return thread && (thread.running || thread.titling) ? RUNNING_POLL_MS : false
+    },
+  })
+}
+
+export function useRenameThread() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, title }: { id: string; title: string }) =>
+      unwrap(api.PATCH('/api/chat/threads/{thread_id}', { params: { path: { thread_id: id } }, body: { title } })),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: chatKeys.all }),
+  })
+}
+
+export function useDeleteThread() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) =>
+      unwrap(api.DELETE('/api/chat/threads/{thread_id}', { params: { path: { thread_id: id } } })),
+    onSuccess: (_, id) => queryClient.removeQueries({ queryKey: chatKeys.thread(id) }),
+    // The list and the approvals (a deleted chat's paused action goes with it). Not the thread
+    // itself: the open thread screen would refetch it and show a 404 before it navigates away.
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: chatKeys.threads }),
+        queryClient.invalidateQueries({ queryKey: chatKeys.approvals }),
+      ]),
   })
 }
 

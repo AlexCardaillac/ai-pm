@@ -1,16 +1,29 @@
 import { Link } from 'react-router'
 
+import { useToast } from '../../shell/useToast.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { PageHeader } from '../../ui/PageHeader.tsx'
-import { button, card, pill } from '../../ui/styles.ts'
-import { useApprovals, useThreads } from './queries.ts'
-import { timeLabel } from './time.ts'
+import { button, card } from '../../ui/styles.ts'
+import { ChatRow } from './ChatRow.tsx'
+import { confirmDeleteThread } from './confirmDelete.ts'
+import { useApprovals, useDeleteThread, useThreads } from './queries.ts'
 
-/** Chats, most recent first, with a banner when actions wait for approval. */
+/** Chats, most recent first, with a banner when actions wait for approval. Swipe left deletes. */
 export default function ChatList() {
   const threads = useThreads()
   const approvals = useApprovals()
   const waiting = approvals.data?.length ?? 0
+  const remove = useDeleteThread()
+  const toast = useToast()
+
+  async function deleteThread(id: string, title: string) {
+    if (!confirmDeleteThread(title)) return
+    try {
+      await remove.mutateAsync(id)
+    } catch (error) {
+      toast.show({ message: `Not deleted: ${error instanceof Error ? error.message : String(error)}` })
+    }
+  }
 
   return (
     <div className="flex flex-col gap-5 py-6">
@@ -46,30 +59,7 @@ export default function ChatList() {
       {threads.data && threads.data.length > 0 && (
         <ul className={`${card} flex flex-col divide-y divide-line overflow-hidden`}>
           {threads.data.map((thread) => (
-            <li key={thread.id}>
-              <Link to={`/chat/${thread.id}`} className="flex min-h-16 items-center gap-3 px-4 py-3">
-                <span
-                  aria-hidden="true"
-                  className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent"
-                >
-                  <Icon name="sparkle" className="size-5" />
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col gap-1">
-                  <span className="truncate font-medium">{thread.title}</span>
-                  {(thread.pending_approval || thread.running) && (
-                    <span className="flex gap-1.5">
-                      {thread.pending_approval && (
-                        <span className={`${pill} bg-accent-soft text-ink`}>Needs approval</span>
-                      )}
-                      {thread.running && <span className="text-xs text-muted">Working…</span>}
-                    </span>
-                  )}
-                </span>
-                <time dateTime={thread.updated_at} className="shrink-0 text-xs text-muted">
-                  {timeLabel(thread.updated_at)}
-                </time>
-              </Link>
-            </li>
+            <ChatRow key={thread.id} thread={thread} onDelete={(chat) => void deleteThread(chat.id, chat.title)} />
           ))}
         </ul>
       )}

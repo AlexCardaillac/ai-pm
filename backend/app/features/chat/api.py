@@ -9,7 +9,7 @@ from datetime import date
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from langgraph.types import Command
 from sqlalchemy.ext.asyncio import AsyncSession
 from sse_starlette import EventSourceResponse
@@ -19,8 +19,8 @@ from app.core.agent import AgentRuntime
 from app.core.clock import owner_today
 from app.core.routing import RunContext, choose_route
 from app.db import get_session
-from app.features.chat import service
-from app.features.chat.runs import RunManager, RunRequest, execute_run
+from app.features.chat import service, titles
+from app.features.chat.runs import Emit, RunFlags, RunManager, RunRequest, execute_run
 from app.features.chat.schemas import (
     ApprovalOut,
     ChatEvent,
@@ -30,6 +30,7 @@ from app.features.chat.schemas import (
     ThreadCreate,
     ThreadMessages,
     ThreadOut,
+    ThreadRename,
     UsageOut,
 )
 from app.features.chat.stream import chat_messages
@@ -76,8 +77,10 @@ TodayDep = Annotated[date, Depends(chat_date)]
 router = APIRouter(tags=["chat"])
 
 
-def _with_running(thread: ThreadOut, runs: RunManager) -> ThreadOut:
-    return thread.model_copy(update={"running": runs.is_running(thread.id)})
+def _with_running(thread: ThreadOut, flags: RunFlags) -> ThreadOut:
+    return thread.model_copy(
+        update={"running": thread.id in flags.running, "titling": thread.id in flags.titling}
+    )
 
 
 async def _sse(events: AsyncIterator[ChatEvent]) -> AsyncIterator[dict[str, str]]:
@@ -97,7 +100,35 @@ async def create_thread(session: SessionDep, body: ThreadCreate | None = None) -
 @router.get("/chat/threads")
 async def list_threads(session: SessionDep, runs: RunsDep) -> list[ThreadOut]:
     """Threads, most recently active first."""
-    return [_with_running(t, runs) for t in await service.list_threads(session)]
+    flags = runs.flags()  # before the read (RunManager.flags)
+    return [_with_running(t, flags) for t in await service.list_threads(session)]
+
+
+@router.patch("/chat/threads/{thread_id}")
+async def rename_thread(
+    thread_id: UUID, body: ThreadRename, session: SessionDep, runs: RunsDep
+) -> ThreadOut:
+    """Rename a thread. The owner's title is never replaced by a generated one."""
+    flags = runs.flags()
+    return _with_running(await service.rename_thread(session, thread_id, body.title), flags)
+
+
+@router.delete("/chat/threads/{thread_id}", status_code=204)
+async def delete_thread(
+    thread_id: UUID, session: SessionDep, runtime: RuntimeDep, runs: RunsDep
+) -> Response:
+    """Delete a thread: its messages, and any action waiting for approval. Usage records stay.
+    409 while the assistant is answering in it."""
+    runs.reserve(thread_id)  # no run can start while the thread is being deleted
+    try:
+        await service.get_thread(session, thread_id)  # 404 before touching the checkpoint
+        # Checkpoint first: if the row delete then fails, the (empty) chat is still listed and
+        # can be deleted again, instead of leaving history no thread points to.
+        await runtime.delete_history(str(thread_id))
+        await service.delete_thread(session, thread_id)
+    finally:
+        runs.release(thread_id)
+    return Response(status_code=204)
 
 
 @router.get("/chat/threads/{thread_id}/messages")
@@ -105,9 +136,10 @@ async def thread_messages(
     thread_id: UUID, session: SessionDep, runtime: RuntimeDep, runs: RunsDep
 ) -> ThreadMessages:
     """The thread and its history, with each assistant message's tool calls."""
+    flags = runs.flags()  # before the reads (RunManager.flags)
     thread = await service.get_thread(session, thread_id)
     history = await runtime.history(str(thread_id))
-    return ThreadMessages(thread=_with_running(thread, runs), messages=chat_messages(history))
+    return ThreadMessages(thread=_with_running(thread, flags), messages=chat_messages(history))
 
 
 @router.post(
@@ -127,7 +159,7 @@ async def send_message(
     settings = get_settings()
     runs.reserve(thread_id)
     try:
-        await service.note_message(session, thread_id, body.text)
+        wants_title = await service.note_message(session, thread_id, body.text)
         usage = await service.usage_today(
             session,
             today=today,
@@ -150,7 +182,14 @@ async def send_message(
         route_reason=decision.reason,
         resumed=False,
     )
-    return _stream(runs.launch(thread_id, lambda emit: execute_run(runtime, request, emit)))
+
+    async def job(emit: Emit) -> None:
+        outcome = await execute_run(runtime, request, emit)
+        # After a failed run the trimmed message stays; the next good run generates the title.
+        if wants_title and outcome in ("done", "approval"):
+            runs.start_titling(thread_id, lambda: titles.generate_title(runtime, thread_id))
+
+    return _stream(runs.launch(thread_id, job))
 
 
 @router.post(

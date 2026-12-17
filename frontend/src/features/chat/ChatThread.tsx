@@ -1,13 +1,18 @@
-import { type FormEvent, useEffect, useRef, useState } from 'react'
+import { type FormEvent, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 
 import { useOnline } from '../../shell/online.ts'
+import { useToast } from '../../shell/useToast.ts'
+import { useStickToBottom } from '../../ui/useStickToBottom.ts'
 import { Icon } from '../../ui/Icon.tsx'
-import { PageHeader } from '../../ui/PageHeader.tsx'
+import { BackButton, PageHeader } from '../../ui/PageHeader.tsx'
 import { button } from '../../ui/styles.ts'
+import { confirmDeleteThread } from './confirmDelete.ts'
 import { ApprovalCard, AssistantBubble, RichText, ToolChips, UserBubble } from './parts.tsx'
-import { createThread, resumeRun, sendMessage, useThread } from './queries.ts'
+import { createThread, resumeRun, sendMessage, useDeleteThread, useRenameThread, useThread } from './queries.ts'
+import { RenameForm } from './RenameForm.tsx'
 import { Starters } from './Starters.tsx'
+import { TaskPreview } from './TaskPreview.tsx'
 import type { Decision } from './types.ts'
 import { useChatRun } from './useChatRun.ts'
 
@@ -22,9 +27,16 @@ export default function ChatThread() {
   // How many messages the history had when the run started: once the refreshed history has
   // more, it contains the run, and the live bubbles step aside (nothing shows twice).
   const [baseline, setBaseline] = useState(0)
+  const [renaming, setRenaming] = useState(false)
+  // The task a tapped tool chip opened in the preview sheet.
+  const [previewTask, setPreviewTask] = useState<number | null>(null)
+  const rename = useRenameThread()
+  const remove = useDeleteThread()
+  const toast = useToast()
   const online = useOnline()
   const navigate = useNavigate()
-  const end = useRef<HTMLDivElement>(null)
+  const page = useRef<HTMLDivElement>(null)
+  const stick = useStickToBottom(page)
   const input = useRef<HTMLInputElement>(null)
 
   const data = thread.data
@@ -38,12 +50,9 @@ export default function ChatThread() {
         : (data?.thread.pending_approval?.actions ?? null)
   const canSend = online && !busy && !serverRunning && !pending && text.trim().length > 0
 
-  useEffect(() => {
-    end.current?.scrollIntoView({ block: 'end' })
-  }, [messages.length, run?.text, run?.tools.length, pending])
-
   async function send(message: string, planned: boolean) {
     setBaseline(messages.length)
+    stick()
     let threadId = id
     if (!threadId) {
       threadId = await createThread()
@@ -65,8 +74,56 @@ export default function ChatThread() {
   function decide(decisions: Decision[]) {
     if (!id) return
     setBaseline(messages.length)
+    stick()
     void execute(null, () => resumeRun(id, decisions))
   }
+
+  const title = data?.thread.title ?? 'New chat'
+  // Not while the assistant is answering: the server refuses to delete a running chat.
+  const canManage = id !== null && data !== undefined && online && !busy && !serverRunning
+
+  async function saveTitle(newTitle: string) {
+    if (!id) return
+    try {
+      await rename.mutateAsync({ id, title: newTitle })
+      setRenaming(false)
+    } catch (error) {
+      toast.show({ message: `Not renamed: ${error instanceof Error ? error.message : String(error)}` })
+    }
+  }
+
+  async function deleteThread() {
+    if (!id || !confirmDeleteThread(title)) return
+    try {
+      await remove.mutateAsync(id)
+      void navigate('/chat', { replace: true })
+    } catch (error) {
+      toast.show({ message: `Not deleted: ${error instanceof Error ? error.message : String(error)}` })
+    }
+  }
+
+  const actions = id !== null && (
+    <div className="flex gap-2">
+      <button
+        type="button"
+        aria-label="Rename chat"
+        disabled={!canManage}
+        onClick={() => setRenaming(true)}
+        className="flex size-11 items-center justify-center rounded-full text-ink active:bg-surface-2 disabled:opacity-40"
+      >
+        <Icon name="pencil" className="size-5" />
+      </button>
+      <button
+        type="button"
+        aria-label="Delete chat"
+        disabled={!canManage || remove.isPending}
+        onClick={() => void deleteThread()}
+        className="flex size-11 items-center justify-center rounded-full text-danger active:bg-danger-soft disabled:opacity-40"
+      >
+        <Icon name="trash" className="size-5" />
+      </button>
+    </div>
+  )
 
   const live =
     run !== null &&
@@ -74,8 +131,20 @@ export default function ChatThread() {
     (run.status === 'streaming' || run.status === 'approval' || run.status === 'done')
 
   return (
-    <div className="flex flex-col gap-4 py-4">
-      <PageHeader compact back={{ to: '/chat', label: 'Chats' }} title={data?.thread.title ?? 'New chat'} />
+    <div ref={page} className="flex flex-col gap-4 py-4">
+      {renaming ? (
+        <div className="flex flex-col gap-3 pt-2">
+          <BackButton back={{ to: '/chat', label: 'Chats' }} />
+          <RenameForm
+            title={title}
+            saving={rename.isPending}
+            onSave={(newTitle) => void saveTitle(newTitle)}
+            onCancel={() => setRenaming(false)}
+          />
+        </div>
+      ) : (
+        <PageHeader compact back={{ to: '/chat', label: 'Chats' }} title={title} action={actions} />
+      )}
 
       {thread.isError && (
         <p role="alert" className="text-sm text-danger">
@@ -99,7 +168,7 @@ export default function ChatThread() {
             <UserBubble key={message.id}>{message.text}</UserBubble>
           ) : (
             <AssistantBubble key={message.id}>
-              <ToolChips tools={message.tools} />
+              <ToolChips tools={message.tools} onOpenTask={setPreviewTask} />
               {message.text && (
                 <p className="whitespace-pre-wrap">
                   <RichText text={message.text} />
@@ -111,7 +180,7 @@ export default function ChatThread() {
         {live && run.userText && <UserBubble>{run.userText}</UserBubble>}
         {live && (run.tools.length > 0 || run.text || run.status === 'streaming') && (
           <AssistantBubble>
-            <ToolChips tools={run.tools} />
+            <ToolChips tools={run.tools} onOpenTask={setPreviewTask} />
             {run.text ? (
               <p className="whitespace-pre-wrap">
                 <RichText text={run.text} />
@@ -158,7 +227,8 @@ export default function ChatThread() {
           Connection lost. The assistant finishes on the server; this chat updates when you're back online.
         </p>
       )}
-      <div ref={end} />
+
+      {previewTask !== null && <TaskPreview taskId={previewTask} onClose={() => setPreviewTask(null)} />}
 
       <form
         onSubmit={submit}

@@ -1,13 +1,15 @@
 // A run as it streams in: the assistant's text so far, its tool chips, and how it ended.
 // Pure functions, so the screen logic is tested without a server.
 import { type SseMessage, readSse } from '../../lib/sse.ts'
-import type { ApprovalAction, ChatError, ChatEvent } from './types.ts'
+import type { ApprovalAction, ChatError, ChatEvent, ToolTaskRef } from './types.ts'
 
 export interface LiveTool {
   call_id: string
   name: string
   ok: boolean | null
   summary: string | null
+  /** The task the tool returned, when it returned one: the chip shows its project and opens it. */
+  task: ToolTaskRef | null
 }
 
 export type RunStatus = 'streaming' | 'done' | 'approval' | 'error' | 'disconnected'
@@ -33,11 +35,20 @@ export function applyEvent(run: LiveRun, event: ChatEvent): LiveRun {
     case 'tool_start':
       return {
         ...run,
-        tools: [...run.tools, { call_id: event.data.call_id, name: event.data.name, ok: null, summary: null }],
+        tools: [
+          ...run.tools,
+          { call_id: event.data.call_id, name: event.data.name, ok: null, summary: null, task: null },
+        ],
       }
     case 'tool_end': {
       const known = run.tools.some((tool) => tool.call_id === event.data.call_id)
-      const ended = { call_id: event.data.call_id, name: event.data.name, ok: event.data.ok, summary: event.data.summary }
+      const ended: LiveTool = {
+        call_id: event.data.call_id,
+        name: event.data.name,
+        ok: event.data.ok,
+        summary: event.data.summary,
+        task: event.data.task ?? null,
+      }
       return {
         ...run,
         tools: known

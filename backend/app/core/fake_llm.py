@@ -2,7 +2,9 @@
 
 - `ScriptedChatModel` replies from a script, for unit and API tests.
 - `KeywordFakeModel` follows a few keyword rules, for the e2e stack (AGENT_FAKE_MODEL=1):
-  "add <title>", "delete <words>" (asks for approval) and anything else ("what next").
+  "add <title>" (or "add <title> to project <name>"), "delete <words>" (asks for approval) and
+  anything else ("what next").
+  A chat-title request (chat.titles) gets "About <the request's first four words>".
 """
 
 import json
@@ -12,11 +14,20 @@ from uuid import uuid4
 
 from langchain_core.callbacks import CallbackManagerForLLMRun
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
+from langchain_core.messages import (
+    AIMessage,
+    BaseMessage,
+    HumanMessage,
+    SystemMessage,
+    ToolMessage,
+)
 from langchain_core.outputs import ChatGeneration, ChatResult
 from pydantic import ConfigDict, Field, SkipValidation
 
 type ScriptStep = AIMessage | Exception | Callable[[list[BaseMessage]], AIMessage]
+
+# chat.titles starts its prompt with this, so the e2e fake can tell title requests apart.
+TITLE_PROMPT_START = "Write a title for a chat"
 
 
 def tool_call(name: str, **args: Any) -> AIMessage:
@@ -88,11 +99,17 @@ class KeywordFakeModel(_ToolCallingFake):
     def _reply(self, messages: list[BaseMessage]) -> AIMessage:
         human = next(m for m in reversed(messages) if isinstance(m, HumanMessage))
         request = human.text.strip()
+        first = messages[0]
+        if isinstance(first, SystemMessage) and first.text.startswith(TITLE_PROMPT_START):
+            return AIMessage(content="About " + " ".join(request.split()[:4]))
         last = messages[-1]
         if isinstance(last, HumanMessage):
             lowered = request.lower()
             if lowered.startswith("add "):
-                return tool_call("add_task", title=request[4:].strip())
+                title, _, project = request[4:].partition(" to project ")
+                if project.strip():
+                    return tool_call("add_task", title=title.strip(), project=project.strip())
+                return tool_call("add_task", title=title.strip())
             if lowered.startswith("delete "):
                 return tool_call("list_tasks", query=request[7:].strip())
             return tool_call("suggest_next_tasks", limit=3)

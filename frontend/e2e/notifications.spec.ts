@@ -49,6 +49,8 @@ test('an approval push shows in the history and opens its approval', async ({ pa
   await box.press('Enter')
   await expect(page.locator('[data-role="assistant"]').last()).toContainText('Added')
   await box.fill(`delete ${title}`)
+  // Send stays disabled until the first answer's stream has closed: Enter before that sends nothing.
+  await expect(page.getByRole('button', { name: 'Send' })).toBeEnabled()
   await box.press('Enter')
   await expect(page.getByRole('region', { name: 'Approval needed' })).toBeVisible()
   const thread = new URL(page.url()).pathname.split('/').pop() ?? ''

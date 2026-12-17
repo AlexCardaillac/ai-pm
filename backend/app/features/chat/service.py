@@ -6,7 +6,7 @@ lives in chat.runs; this module only touches the chat feature's table and core e
 
 from collections.abc import Sequence
 from datetime import UTC, date, datetime, time
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from sqlalchemy import select
@@ -26,8 +26,13 @@ from app.features.chat.schemas import (
     UsageOut,
 )
 
+if TYPE_CHECKING:
+    from app.features.chat.titles import TitleResult
+
 TITLE_LENGTH = 60
 RUN_COMPLETED = "agent.run_completed"
+TITLE_GENERATED = "chat.title_generated"
+THREAD_DELETED = "chat.thread_deleted"
 
 
 def _pending(thread: ChatThread) -> PendingApproval | None:
@@ -44,6 +49,7 @@ def _to_out(thread: ChatThread) -> ThreadOut:
         updated_at=thread.updated_at,
         pending_approval=_pending(thread),
         running=False,
+        titling=False,
     )
 
 
@@ -84,9 +90,12 @@ async def list_threads(session: AsyncSession) -> list[ThreadOut]:
         return [_to_out(thread) for thread in rows]
 
 
-async def note_message(session: AsyncSession, thread_id: UUID, text: str) -> ThreadOut:
+async def note_message(session: AsyncSession, thread_id: UUID, text: str) -> bool:
     """A message is about to be sent: refuse it while an approval is pending, name an
-    untitled thread after it, and move the thread to the top of the list."""
+    untitled thread after it, and move the thread to the top of the list.
+
+    Returns True while the title is still the automatic one, so a successful run should
+    generate a title (chat.titles)."""
     async with session.begin():
         thread = await _get(session, thread_id, for_update=True)
         if thread.pending_approval is not None:
@@ -94,10 +103,68 @@ async def note_message(session: AsyncSession, thread_id: UUID, text: str) -> Thr
                 "Approve or reject the paused action before sending a new message",
                 code="approval_pending",
             )
-        if thread.title == DEFAULT_TITLE:
+        if thread.title_source == "auto" and thread.title == DEFAULT_TITLE:
             thread.title = title_from(text)
         thread.updated_at = now_utc()
+        return thread.title_source == "auto"
+
+
+def _clean(title: str) -> str:
+    return " ".join(title.split())
+
+
+async def rename_thread(session: AsyncSession, thread_id: UUID, title: str) -> ThreadOut:
+    """The owner's title: never replaced by a generated one. Doesn't reorder the list."""
+    title = _clean(title)
+    if not title:
+        raise Invalid("A chat needs a title", code="blank_title")
+    async with session.begin():
+        thread = await _get(session, thread_id, for_update=True)
+        thread.title = title[:200]
+        thread.title_source = "owner"
         return _to_out(thread)
+
+
+async def record_title(session: AsyncSession, thread_id: UUID, result: TitleResult) -> None:
+    """Log the title request's usage, and use its title if the thread still has an automatic
+    one: an owner's rename, or a thread deleted meanwhile, wins."""
+    async with session.begin():
+        if result.model_calls:
+            await emit(
+                session,
+                TITLE_GENERATED,
+                entity_type="chat_thread",
+                entity_id=str(thread_id),
+                payload={
+                    "thread_id": str(thread_id),
+                    "model": result.model,
+                    "model_calls": result.model_calls,
+                    "input_tokens": result.input_tokens,
+                    "output_tokens": result.output_tokens,
+                },
+            )
+        if result.title is None:
+            return
+        thread = await session.get(ChatThread, thread_id, with_for_update=True)
+        if thread is not None and thread.title_source == "auto":
+            thread.title = _clean(result.title)[:200]
+            thread.title_source = "generated"
+
+
+async def delete_thread(session: AsyncSession, thread_id: UUID) -> None:
+    """Delete the thread row, and with it any pending approval. Its messages live in the
+    checkpoint tables: the caller deletes those first (AgentRuntime.delete_history).
+    Usage and approval events stay: they are the usage log and the audit trail."""
+    async with session.begin():
+        thread = await _get(session, thread_id, for_update=True)
+        await session.delete(thread)
+        await emit(
+            session,
+            THREAD_DELETED,
+            entity_type="chat_thread",
+            entity_id=str(thread_id),
+            payload={"thread_id": str(thread_id)},
+        )
 
 
 async def touch_thread(session: AsyncSession, thread_id: UUID) -> None:
@@ -219,12 +286,14 @@ def _day_start(today: date) -> datetime:
 async def usage_today(
     session: AsyncSession, *, today: date, planning_model: str, planning_quota: int
 ) -> UsageOut:
-    """Today's totals (owner's day) from the agent.run_completed events."""
+    """Today's totals (owner's day) from the agent.run_completed events, plus the title
+    requests' model calls and tokens (they aren't runs)."""
     async with session.begin():
         events = await list_events(session, RUN_COMPLETED, since=_day_start(today))
+        title_events = await list_events(session, TITLE_GENERATED, since=_day_start(today))
     calls: dict[str, int] = {}
     input_tokens = output_tokens = 0
-    for event in events:
+    for event in [*events, *title_events]:
         for model, count in dict(event.payload.get("model_calls") or {}).items():
             calls[str(model)] = calls.get(str(model), 0) + int(count)
         input_tokens += int(event.payload.get("input_tokens") or 0)

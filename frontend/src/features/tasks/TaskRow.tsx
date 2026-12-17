@@ -1,13 +1,13 @@
-import { type PointerEvent, type ReactNode, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import type { Task } from '../../api/client.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { pill } from '../../ui/styles.ts'
+import { useSwipe } from '../../ui/useSwipe.ts'
 import { dueLabel } from './dates.ts'
 
-/** How far a swipe must travel, in px, to count. */
-export const SWIPE_THRESHOLD = 80
+export { SWIPE_THRESHOLD } from '../../ui/useSwipe.ts'
 
 const PRIORITY_MARK: Record<Task['priority'], string> = {
   high: 'bg-danger',
@@ -22,12 +22,6 @@ const PRIORITY_RING: Record<Task['priority'], string> = {
   low: 'border-line',
 }
 
-interface Gesture {
-  x: number
-  y: number
-  horizontal: boolean | null
-}
-
 interface Props {
   task: Task
   today: string
@@ -40,37 +34,7 @@ interface Props {
  * button and the snooze button do the same for keyboards and anyone who doesn't swipe.
  */
 export function TaskRow({ task, today, onDone, onSnooze }: Props) {
-  const [offset, setOffset] = useState(0)
-  const gesture = useRef<Gesture | null>(null)
-  const swiped = useRef(false)
-
-  function down(event: PointerEvent) {
-    gesture.current = { x: event.clientX, y: event.clientY, horizontal: null }
-    swiped.current = false
-  }
-
-  function move(event: PointerEvent) {
-    const start = gesture.current
-    if (!start) return
-    const dx = event.clientX - start.x
-    const dy = event.clientY - start.y
-    if (start.horizontal === null && Math.hypot(dx, dy) > 8) {
-      start.horizontal = Math.abs(dx) > Math.abs(dy)
-      if (start.horizontal) event.currentTarget.setPointerCapture(event.pointerId)
-    }
-    if (start.horizontal) setOffset(dx)
-  }
-
-  function up() {
-    const start = gesture.current
-    gesture.current = null
-    if (start?.horizontal) {
-      swiped.current = true
-      if (offset >= SWIPE_THRESHOLD) onDone(task)
-      else if (offset <= -SWIPE_THRESHOLD) onSnooze(task)
-    }
-    setOffset(0)
-  }
+  const { offset, handlers, style } = useSwipe({ onRight: () => onDone(task), onLeft: () => onSnooze(task) })
 
   const overdue = task.due_date !== null && task.due_date < today
   const hint: ReactNode =
@@ -94,24 +58,8 @@ export function TaskRow({ task, today, onDone, onSnooze }: Props) {
       </div>
       <div
         className="relative flex touch-pan-y items-center gap-1 bg-surface px-2 select-none"
-        style={{
-          transform: `translateX(${offset}px)`,
-          transition: offset === 0 ? 'transform 150ms' : 'none',
-        }}
-        onPointerDown={down}
-        onPointerMove={move}
-        onPointerUp={up}
-        onPointerCancel={() => {
-          gesture.current = null
-          setOffset(0)
-        }}
-        onClickCapture={(event) => {
-          if (swiped.current) {
-            event.preventDefault()
-            event.stopPropagation()
-            swiped.current = false
-          }
-        }}
+        style={style}
+        {...handlers}
       >
         <button
           type="button"
