@@ -15,6 +15,9 @@ async function newChat(page: Page): Promise<void> {
 async function say(page: Page, text: string): Promise<void> {
   const box = page.getByRole('textbox', { name: 'Message' })
   await box.fill(text)
+  // Send stays disabled until the previous answer's stream has closed (a bit after its text
+  // shows): Enter before that sends nothing.
+  await expect(page.getByRole('button', { name: 'Send' })).toBeEnabled()
   await box.press('Enter')
 }
 
@@ -222,11 +225,7 @@ function messages(page: Page) {
 /** Sends a message and waits for the whole answer (one or more assistant bubbles). */
 async function sayAndWait(page: Page, text: string): Promise<void> {
   const before = await assistant(page).count()
-  const box = page.getByRole('textbox', { name: 'Message' })
-  await box.fill(text)
-  // Right after an answer the screen may still be refreshing the chat, with Send disabled.
-  await expect(page.getByRole('button', { name: 'Send' })).toBeEnabled()
-  await box.press('Enter')
+  await say(page, text)
   await expect(messages(page).getByText(text)).toBeVisible()
   await expect.poll(() => assistant(page).count()).toBeGreaterThan(before)
   await expect(page.getByLabel('Thinking')).toHaveCount(0)
