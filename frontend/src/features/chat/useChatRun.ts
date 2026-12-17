@@ -15,11 +15,15 @@ type OpenStream = () => Promise<ReadableStream<Uint8Array> | null | undefined>
 export function useChatRun() {
   const queryClient = useQueryClient()
   const [run, setRun] = useState<LiveRun | null>(null)
+  // Until the stream has closed, not just until its "done" event: the server still saves the
+  // run's usage after it and refuses a new message in this chat until then (409).
+  const [open, setOpen] = useState(false)
 
   const execute = useCallback(
     async (userText: string | null, open: OpenStream): Promise<LiveRun> => {
       let current = startRun(userText)
       setRun(current)
+      setOpen(true)
       try {
         const stream = await open()
         if (stream) {
@@ -34,6 +38,8 @@ export function useChatRun() {
           error instanceof ApiError
             ? { ...current, status: 'error', error: { code: error.code, message: error.message } }
             : { ...current, status: 'disconnected' }
+      } finally {
+        setOpen(false)
       }
       setRun(current)
       await refreshAfterRun(queryClient, current.tools.length > 0)
@@ -45,5 +51,5 @@ export function useChatRun() {
 
   const clear = useCallback(() => setRun(null), [])
 
-  return { run, busy: run?.status === 'streaming', execute, clear }
+  return { run, busy: open || run?.status === 'streaming', execute, clear }
 }

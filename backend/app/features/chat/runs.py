@@ -46,6 +46,12 @@ type Emit = Callable[[ChatEvent], None]
 type Job = Callable[[Emit], Awaitable[object]]
 
 
+@dataclass(frozen=True)
+class RunFlags:
+    running: frozenset[UUID]
+    titling: frozenset[UUID]
+
+
 class RunManager:
     """Tracks the running thread ids of this process and the queues their streams read."""
 
@@ -59,6 +65,11 @@ class RunManager:
 
     def is_titling(self, thread_id: UUID) -> bool:
         return thread_id in self._titling
+
+    def flags(self) -> RunFlags:
+        """Which threads are running or titling, now. Take it before reading the rows: a title
+        saved after the read must not be paired with titling false (the app would stop asking)."""
+        return RunFlags(running=frozenset(self._queues), titling=frozenset(self._titling))
 
     def reserve(self, thread_id: UUID) -> None:
         """Claim the thread before any await, so two requests can't both start a run."""

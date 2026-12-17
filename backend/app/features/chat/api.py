@@ -20,7 +20,7 @@ from app.core.clock import owner_today
 from app.core.routing import RunContext, choose_route
 from app.db import get_session
 from app.features.chat import service, titles
-from app.features.chat.runs import Emit, RunManager, RunRequest, execute_run
+from app.features.chat.runs import Emit, RunFlags, RunManager, RunRequest, execute_run
 from app.features.chat.schemas import (
     ApprovalOut,
     ChatEvent,
@@ -77,9 +77,9 @@ TodayDep = Annotated[date, Depends(chat_date)]
 router = APIRouter(tags=["chat"])
 
 
-def _with_running(thread: ThreadOut, runs: RunManager) -> ThreadOut:
+def _with_running(thread: ThreadOut, flags: RunFlags) -> ThreadOut:
     return thread.model_copy(
-        update={"running": runs.is_running(thread.id), "titling": runs.is_titling(thread.id)}
+        update={"running": thread.id in flags.running, "titling": thread.id in flags.titling}
     )
 
 
@@ -100,7 +100,8 @@ async def create_thread(session: SessionDep, body: ThreadCreate | None = None) -
 @router.get("/chat/threads")
 async def list_threads(session: SessionDep, runs: RunsDep) -> list[ThreadOut]:
     """Threads, most recently active first."""
-    return [_with_running(t, runs) for t in await service.list_threads(session)]
+    flags = runs.flags()  # before the read (RunManager.flags)
+    return [_with_running(t, flags) for t in await service.list_threads(session)]
 
 
 @router.patch("/chat/threads/{thread_id}")
@@ -108,7 +109,8 @@ async def rename_thread(
     thread_id: UUID, body: ThreadRename, session: SessionDep, runs: RunsDep
 ) -> ThreadOut:
     """Rename a thread. The owner's title is never replaced by a generated one."""
-    return _with_running(await service.rename_thread(session, thread_id, body.title), runs)
+    flags = runs.flags()
+    return _with_running(await service.rename_thread(session, thread_id, body.title), flags)
 
 
 @router.delete("/chat/threads/{thread_id}", status_code=204)
@@ -134,9 +136,10 @@ async def thread_messages(
     thread_id: UUID, session: SessionDep, runtime: RuntimeDep, runs: RunsDep
 ) -> ThreadMessages:
     """The thread and its history, with each assistant message's tool calls."""
+    flags = runs.flags()  # before the reads (RunManager.flags)
     thread = await service.get_thread(session, thread_id)
     history = await runtime.history(str(thread_id))
-    return ThreadMessages(thread=_with_running(thread, runs), messages=chat_messages(history))
+    return ThreadMessages(thread=_with_running(thread, flags), messages=chat_messages(history))
 
 
 @router.post(

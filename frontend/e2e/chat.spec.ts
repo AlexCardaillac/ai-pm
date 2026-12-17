@@ -206,3 +206,60 @@ test('swiping a chat left in the list deletes it after confirming', async ({ pag
   await expect(target).toHaveCount(0)
   await expect(page).toHaveURL(/\/chat$/)
 })
+
+/** Scrolled to the very bottom of the page (the shell's padding below the messages included). */
+async function atBottom(page: Page): Promise<boolean> {
+  return page.evaluate(
+    () => window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2,
+  )
+}
+
+function messages(page: Page) {
+  return page.getByRole('list', { name: 'Messages' })
+}
+
+/** Sends a message and waits for the whole answer (one or more assistant bubbles). */
+async function sayAndWait(page: Page, text: string): Promise<void> {
+  const before = await assistant(page).count()
+  const box = page.getByRole('textbox', { name: 'Message' })
+  await box.fill(text)
+  // Right after an answer the screen may still be refreshing the chat, with Send disabled.
+  await expect(page.getByRole('button', { name: 'Send' })).toBeEnabled()
+  await box.press('Enter')
+  await expect(messages(page).getByText(text)).toBeVisible()
+  await expect.poll(() => assistant(page).count()).toBeGreaterThan(before)
+  await expect(page.getByLabel('Thinking')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Send' })).toBeDisabled()
+  await expect(page.getByRole('textbox', { name: 'Message' })).toBeEnabled()
+}
+
+test('a chat opens scrolled to the bottom and follows new messages', async ({ page }) => {
+  // A short screen, so a few messages overflow it.
+  await page.setViewportSize({ width: 390, height: 480 })
+  const title = unique('Scroll chat')
+  await newChat(page)
+  for (let turn = 1; turn <= 4; turn += 1) {
+    await sayAndWait(page, `${title} turn ${turn}`)
+    await expect.poll(() => atBottom(page)).toBe(true)
+  }
+  const url = page.url()
+  expect(await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight * 1.5)).toBe(true)
+
+  // Scrolled up to read: a reload or a visit from the list opens at the bottom again.
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+  await page.reload()
+  await expect(messages(page).getByText(`${title} turn 4`)).toBeVisible()
+  await expect.poll(() => atBottom(page)).toBe(true)
+  await expect(messages(page).getByText(`${title} turn 4`)).toBeInViewport()
+
+  await page.goto('/chat')
+  await chatRow(page, title.split(' ').at(-1) ?? title).click()
+  await expect(page).toHaveURL(url)
+  await expect(messages(page).getByText(`${title} turn 4`)).toBeVisible()
+  await expect.poll(() => atBottom(page)).toBe(true)
+
+  // Scrolled up, then sending a message: back to the bottom, following the answer.
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+  await sayAndWait(page, `${title} turn 5`)
+  await expect.poll(() => atBottom(page)).toBe(true)
+})

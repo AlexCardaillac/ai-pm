@@ -290,6 +290,51 @@ async def test_deleting_during_titling_drops_the_late_title(
     assert (await chat.get("/api/chat/threads")).json() == []
 
 
+async def _let_title_land(app: FastAPI, titler: FakeTitler, thread_id: str) -> None:
+    """Lets the gated title through and waits until it is saved and titling has ended."""
+    assert titler.gate is not None
+    titler.gate.set()
+    await get_runs_for(app).wait_idle()
+    assert not get_runs_for(app).is_titling(UUID(thread_id))
+
+
+@pytest.mark.parametrize("endpoint", ["messages", "list"])
+async def test_a_title_saved_while_reading_still_says_titling(
+    app: FastAPI,
+    chat: httpx.AsyncClient,
+    script: Script,
+    titler: FakeTitler,
+    monkeypatch: pytest.MonkeyPatch,
+    endpoint: str,
+) -> None:
+    # The flags are taken before the row is read: a title saved in between is either in the
+    # row, or the answer still says titling (and the app asks again). Never an old title with
+    # titling false, which would leave the screen on the old title for good.
+    thread_id = await new_thread(chat)
+    titler.gate = asyncio.Event()
+    script.routine.append(say("Added."))
+    await send(chat, thread_id, "Add three tasks for the sonar paper")
+    name = "get_thread" if endpoint == "messages" else "list_threads"
+    read = getattr(service, name)
+
+    async def read_then_title(*args: Any) -> Any:
+        rows = await read(*args)
+        await _let_title_land(app, titler, thread_id)
+        return rows
+
+    monkeypatch.setattr(service, name, read_then_title)
+    if endpoint == "messages":
+        thread = await thread_of(chat, thread_id)
+    else:
+        threads = (await chat.get("/api/chat/threads")).json()
+        thread = next(t for t in threads if t["id"] == thread_id)
+    assert (thread["title"], thread["titling"]) == ("Add three tasks for the sonar paper", True)
+
+    monkeypatch.setattr(service, name, read)
+    thread = await thread_of(chat, thread_id)
+    assert (thread["title"], thread["titling"]) == ("Sonar paper tasks", False)
+
+
 async def test_a_generated_title_never_replaces_an_owner_title() -> None:
     async with get_sessionmaker()() as session:
         thread = await service.create_thread(session)

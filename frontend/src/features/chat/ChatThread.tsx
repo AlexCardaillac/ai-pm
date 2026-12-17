@@ -1,8 +1,9 @@
-import { type FormEvent, useEffect, useRef, useState } from 'react'
+import { type FormEvent, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 
 import { useOnline } from '../../shell/online.ts'
 import { useToast } from '../../shell/useToast.ts'
+import { useStickToBottom } from '../../ui/useStickToBottom.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { BackButton, PageHeader } from '../../ui/PageHeader.tsx'
 import { button } from '../../ui/styles.ts'
@@ -31,7 +32,8 @@ export default function ChatThread() {
   const toast = useToast()
   const online = useOnline()
   const navigate = useNavigate()
-  const end = useRef<HTMLDivElement>(null)
+  const page = useRef<HTMLDivElement>(null)
+  const stick = useStickToBottom(page)
   const input = useRef<HTMLInputElement>(null)
 
   const data = thread.data
@@ -45,12 +47,9 @@ export default function ChatThread() {
         : (data?.thread.pending_approval?.actions ?? null)
   const canSend = online && !busy && !serverRunning && !pending && text.trim().length > 0
 
-  useEffect(() => {
-    end.current?.scrollIntoView({ block: 'end' })
-  }, [messages.length, run?.text, run?.tools.length, pending])
-
   async function send(message: string, planned: boolean) {
     setBaseline(messages.length)
+    stick()
     let threadId = id
     if (!threadId) {
       threadId = await createThread()
@@ -72,6 +71,7 @@ export default function ChatThread() {
   function decide(decisions: Decision[]) {
     if (!id) return
     setBaseline(messages.length)
+    stick()
     void execute(null, () => resumeRun(id, decisions))
   }
 
@@ -128,7 +128,7 @@ export default function ChatThread() {
     (run.status === 'streaming' || run.status === 'approval' || run.status === 'done')
 
   return (
-    <div className="flex flex-col gap-4 py-4">
+    <div ref={page} className="flex flex-col gap-4 py-4">
       {renaming ? (
         <div className="flex flex-col gap-3 pt-2">
           <BackButton back={{ to: '/chat', label: 'Chats' }} />
@@ -224,7 +224,6 @@ export default function ChatThread() {
           Connection lost. The assistant finishes on the server; this chat updates when you're back online.
         </p>
       )}
-      <div ref={end} />
 
       <form
         onSubmit={submit}
