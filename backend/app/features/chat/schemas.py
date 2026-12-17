@@ -4,7 +4,7 @@ from datetime import date, datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, RootModel
+from pydantic import BaseModel, ConfigDict, Field, RootModel, StringConstraints
 
 type Route = Literal["routine", "planning"]
 
@@ -15,6 +15,10 @@ class _Input(BaseModel):
 
 class ThreadCreate(_Input):
     title: str | None = Field(default=None, min_length=1, max_length=200)
+
+
+class ThreadRename(_Input):
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 
 
 class ApprovalAction(BaseModel):
@@ -35,6 +39,7 @@ class ThreadOut(BaseModel):
     updated_at: datetime
     pending_approval: PendingApproval | None
     running: bool = Field(description="An agent run is in progress for this thread")
+    titling: bool = Field(description="A title is being generated for this thread")
 
 
 class MessageIn(_Input):

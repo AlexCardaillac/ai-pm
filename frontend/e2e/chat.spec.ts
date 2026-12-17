@@ -113,3 +113,96 @@ test('"Find two hours for…" fills the message box', async ({ page }) => {
   await expect(message).toHaveValue('Find two hours this week for ')
   await expect(message).toBeFocused()
 })
+
+// --- managing conversations ---------------------------------------------------------------
+
+/** The Chat list row for a conversation. */
+function chatRow(page: Page, title: string) {
+  return page.locator('li[data-thread-id]').filter({ hasText: title })
+}
+
+test('a new chat gets a generated title, and can be renamed', async ({ page }) => {
+  const title = unique('Titled')
+  await newChat(page)
+  await say(page, title) // suggests next tasks: no task is added (Up next shows only 10)
+  await expect(page.locator('[data-tool="suggest_next_tasks"]')).toBeVisible()
+  // The fake model names chats "About <first four words>"; it replaces the trimmed message.
+  await expect(page.getByRole('heading', { name: `About ${title}` })).toBeVisible()
+
+  const renamed = unique('Renamed chat')
+  await page.getByRole('button', { name: 'Rename chat' }).click()
+  const field = page.getByRole('textbox', { name: 'Chat title' })
+  await expect(field).toHaveValue(`About ${title}`)
+  await field.fill(renamed)
+  await field.press('Enter')
+  await expect(page.getByRole('heading', { name: renamed })).toBeVisible()
+
+  await page.reload()
+  await expect(page.getByRole('heading', { name: renamed })).toBeVisible()
+  await page.goto('/chat')
+  await expect(chatRow(page, renamed)).toBeVisible()
+})
+
+test('deleting a chat from its screen asks first, and removes its approval', async ({ page }) => {
+  const title = unique('Delete chat')
+  await newChat(page)
+  await say(page, `add ${title}`)
+  await expect(assistant(page).last()).toContainText('Added')
+  await say(page, `delete ${title}`)
+  await expect(page.getByRole('region', { name: 'Approval needed' })).toBeVisible()
+  // Named after the first message by the fake model ("About <first four words>").
+  const heading = `About add ${title}`
+  await expect(page.getByRole('heading', { name: heading })).toBeVisible()
+
+  // Dismissing the question keeps the chat.
+  page.once('dialog', (dialog) => void dialog.dismiss())
+  await page.getByRole('button', { name: 'Delete chat' }).click()
+  await expect(page.getByRole('heading', { name: heading })).toBeVisible()
+
+  page.once('dialog', (dialog) => {
+    expect(dialog.message()).toContain("This can't be undone")
+    void dialog.accept()
+  })
+  await page.getByRole('button', { name: 'Delete chat' }).click()
+  await expect(page).toHaveURL(/\/chat$/)
+  await expect(chatRow(page, heading)).toHaveCount(0)
+  const approvals = (await (await page.request.get('/api/approvals')).json()) as { thread_title: string }[]
+  expect(approvals.map((approval) => approval.thread_title)).not.toContain(heading)
+  // The task the chat added is the owner's: it stays. Then tidy it away (Up next shows only 10).
+  await page.goto('/today')
+  await expect(row(page, title)).toBeVisible()
+  const tasks = (await (await page.request.get('/api/tasks')).json()) as { id: number; title: string }[]
+  const task = tasks.find((candidate) => candidate.title === title)
+  if (!task) throw new Error(`no task ${title}`)
+  const origin = new URL(page.url()).origin
+  expect((await page.request.delete(`/api/tasks/${task.id}`, { headers: { Origin: origin } })).ok()).toBe(true)
+})
+
+test('swiping a chat left in the list deletes it after confirming', async ({ page }) => {
+  const title = unique('Swipe chat')
+  await newChat(page)
+  await say(page, title)
+  await expect(assistant(page).last()).toBeVisible()
+  await page.goto('/chat')
+  // Its title is the message, or "About <message>" once generated: both hold the unique part.
+  const target = chatRow(page, title.split(' ').at(-1) ?? title)
+  await expect(target).toHaveCount(1)
+  // A running chat doesn't swipe; the list refreshes once the run has finished on the server.
+  await expect(target).not.toContainText('Working')
+
+  // A real touch swipe (Chrome DevTools Protocol), as on the phone.
+  const cdp = await page.context().newCDPSession(page)
+  const box = await target.boundingBox()
+  if (!box) throw new Error('no row to swipe')
+  const y = box.y + box.height / 2
+  const x = box.x + box.width / 2
+  page.once('dialog', (dialog) => void dialog.accept())
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+  for (let step = 1; step <= 10; step += 1) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - 15 * step, y }] })
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+
+  await expect(target).toHaveCount(0)
+  await expect(page).toHaveURL(/\/chat$/)
+})

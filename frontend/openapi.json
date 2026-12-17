@@ -1503,6 +1503,11 @@
             "title": "Title",
             "type": "string"
           },
+          "titling": {
+            "description": "A title is being generated for this thread",
+            "title": "Titling",
+            "type": "boolean"
+          },
           "updated_at": {
             "format": "date-time",
             "title": "Updated At",
@@ -1515,9 +1520,26 @@
           "created_at",
           "updated_at",
           "pending_approval",
-          "running"
+          "running",
+          "titling"
         ],
         "title": "ThreadOut",
+        "type": "object"
+      },
+      "ThreadRename": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "ThreadRename",
         "type": "object"
       },
       "TodayView": {
@@ -2180,6 +2202,95 @@
           }
         },
         "summary": "Create Thread",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/api/chat/threads/{thread_id}": {
+      "delete": {
+        "description": "Delete a thread: its messages, and any action waiting for approval. Usage records stay.\n409 while the assistant is answering in it.",
+        "operationId": "delete_thread_api_chat_threads__thread_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thread_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Thread Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Thread",
+        "tags": [
+          "chat"
+        ]
+      },
+      "patch": {
+        "description": "Rename a thread. The owner's title is never replaced by a generated one.",
+        "operationId": "rename_thread_api_chat_threads__thread_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thread_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Thread Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThreadRename"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThreadOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rename Thread",
         "tags": [
           "chat"
         ]

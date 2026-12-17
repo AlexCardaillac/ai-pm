@@ -174,6 +174,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/chat/threads/{thread_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Thread
+         * @description Delete a thread: its messages, and any action waiting for approval. Usage records stay.
+         *     409 while the assistant is answering in it.
+         */
+        delete: operations["delete_thread_api_chat_threads__thread_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename Thread
+         * @description Rename a thread. The owner's title is never replaced by a generated one.
+         */
+        patch: operations["rename_thread_api_chat_threads__thread_id__patch"];
+        trace?: never;
+    };
     "/api/chat/threads/{thread_id}/messages": {
         parameters: {
             query?: never;
@@ -1223,10 +1248,20 @@ export interface components {
             /** Title */
             title: string;
             /**
+             * Titling
+             * @description A title is being generated for this thread
+             */
+            titling: boolean;
+            /**
              * Updated At
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** ThreadRename */
+        ThreadRename: {
+            /** Title */
+            title: string;
         };
         /**
          * TodayView
@@ -1646,6 +1681,70 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreadOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_thread_api_chat_threads__thread_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_thread_api_chat_threads__thread_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThreadRename"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -151,6 +151,12 @@ class AgentRuntime:
         messages: Any = saved.checkpoint["channel_values"].get("messages", [])
         return [m for m in messages if isinstance(m, BaseMessage)]
 
+    async def delete_history(self, thread_id: str) -> None:
+        """Delete a thread's checkpoints and pending writes. Works without a model key."""
+        async with self._lock:
+            saver = await self._saver()
+        await saver.adelete_thread(thread_id)
+
     async def graph(self) -> AgentGraph:
         async with self._lock:
             if self._graph is None:

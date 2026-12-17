@@ -1,7 +1,7 @@
 """Chat test helpers: an app whose agent uses scripted models and in-process MCP servers."""
 
 import json
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -16,6 +16,7 @@ from app.core.fake_llm import ScriptedChatModel, ScriptStep, tool_call
 from app.core.llm import ModelSet, NamedModel
 from app.core.mcp import in_process_targets
 from app.features.chat.api import get_runs
+from app.features.chat.titles import TitleResult, use_titler
 
 
 @dataclass
@@ -44,6 +45,18 @@ def runtime_for(app: FastAPI, script: Script) -> AgentRuntime:
         models=models,
         targets=in_process_targets(app.state.features),
     )
+
+
+async def no_title(_request: str) -> TitleResult:
+    return TitleResult(title=None)
+
+
+@pytest.fixture(autouse=True)
+def _no_generated_titles() -> Iterator[None]:  # pyright: ignore[reportUnusedFunction]
+    """Titles stay the trimmed first message unless a test sets a titler: the default one would
+    take a step from the scripted routine model."""
+    with use_titler(no_title):
+        yield
 
 
 @pytest.fixture

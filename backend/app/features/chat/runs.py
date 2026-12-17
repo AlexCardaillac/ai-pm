@@ -43,7 +43,7 @@ STREAM_MODES: list[Any] = ["messages", "tools", "custom"]
 GEMINI_QUOTA_ZONE = ZoneInfo("America/Los_Angeles")  # Gemini's daily quotas reset at midnight PT
 
 type Emit = Callable[[ChatEvent], None]
-type Job = Callable[[Emit], Awaitable[None]]
+type Job = Callable[[Emit], Awaitable[object]]
 
 
 class RunManager:
@@ -51,10 +51,14 @@ class RunManager:
 
     def __init__(self) -> None:
         self._queues: dict[UUID, asyncio.Queue[ChatEvent | None]] = {}
+        self._titling: set[UUID] = set()
         self._tasks: set[asyncio.Task[None]] = set()
 
     def is_running(self, thread_id: UUID) -> bool:
         return thread_id in self._queues
+
+    def is_titling(self, thread_id: UUID) -> bool:
+        return thread_id in self._titling
 
     def reserve(self, thread_id: UUID) -> None:
         """Claim the thread before any await, so two requests can't both start a run."""
@@ -76,10 +80,29 @@ class RunManager:
                 queue.put_nowait(None)
                 self.release(thread_id)
 
-        task = asyncio.create_task(runner(), name=f"chat-run-{thread_id}")
+        self._track(asyncio.create_task(runner(), name=f"chat-run-{thread_id}"))
+        return _drain(queue)
+
+    def start_titling(self, thread_id: UUID, work: Callable[[], Awaitable[None]]) -> None:
+        """Generate the thread's title in the background, after its run (chat.titles). The
+        thread is free meanwhile; a second request while one is going is ignored."""
+        if thread_id in self._titling:
+            return
+        self._titling.add(thread_id)
+
+        async def runner() -> None:
+            try:
+                await work()
+            except Exception:
+                logger.exception("Couldn't title chat thread %s", thread_id)
+            finally:
+                self._titling.discard(thread_id)
+
+        self._track(asyncio.create_task(runner(), name=f"chat-title-{thread_id}"))
+
+    def _track(self, task: asyncio.Task[None]) -> None:
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
-        return _drain(queue)
 
     async def wait_idle(self) -> None:
         """Wait for every run to finish (tests, shutdown)."""
@@ -140,7 +163,9 @@ async def execute_run(
     runtime: AgentRuntime,
     request: RunRequest,
     emit: Emit,
-) -> None:
+) -> str:
+    """Run the agent, streaming its events through `emit`. Returns the outcome: "done",
+    "approval", "timeout", "rate_limited" or "error"."""
     timeout = RUN_TIMEOUT_SECONDS  # read at call time, so tests can shorten it
     started = time.monotonic()
     translator = StreamTranslator()
@@ -186,6 +211,7 @@ async def execute_run(
         emit(_error("agent_failed", f"Something went wrong in the assistant: {exc}"))
     finally:
         await _finish(runtime, graph, request, translator, outcome, started)
+    return outcome
 
 
 async def _finish(
