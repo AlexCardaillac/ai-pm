@@ -3,7 +3,7 @@
 
 # Base images from AWS's mirror of the Docker official images (same tags): no Docker Hub
 # rate limits, which have failed CI's anonymous pulls.
-FROM public.ecr.aws/docker/library/python:3.14-slim-trixie AS base
+FROM public.ecr.aws/docker/library/python:3.15-slim-trixie AS base
 COPY --from=ghcr.io/astral-sh/uv:0.13.12 /uv /uvx /bin/
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
     UV_COMPILE_BYTECODE=1 \
